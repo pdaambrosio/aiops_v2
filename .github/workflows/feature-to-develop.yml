@@ -43,3 +43,14 @@ jobs:
 
       - name: Merge to develop
         run: gh pr merge "$BRANCH" --merge
+
+      - name: Delete feature branch
+        run: |
+          STATE=$(gh pr view "$BRANCH" --json state --jq '.state')
+
+          if [ "$STATE" = "MERGED" ]; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
+            echo "Branch $BRANCH removida após o merge."
+          else
+            echo "PR de $BRANCH está em $STATE; branch mantida."
+          fi
