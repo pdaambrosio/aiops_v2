@@ -1,5 +1,6 @@
 import os
 import re
+from typing import Any
 
 from utils import get_logger
 
@@ -79,7 +80,7 @@ def detect_threshold_alerts(text: str) -> list[str]:
     return list(dict.fromkeys(alerts))
 
 
-def summarize_result(result: dict, max_lines: int = 40) -> dict:
+def summarize_result(result: dict[str, Any], max_lines: int = 40) -> dict[str, Any]:
     """Summarize result"""
     if result.get("error"):
         text = result["error"]

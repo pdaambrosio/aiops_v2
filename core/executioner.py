@@ -1,4 +1,5 @@
 import subprocess
+from typing import Any
 
 from config import COMMAND_TIMEOUT, MAX_ERROR_LENGTH, MAX_OUTPUT_LENGTH
 from utils import get_logger
@@ -6,7 +7,7 @@ from utils import get_logger
 logger = get_logger(__name__)
 
 
-def execute(command: str, timeout: int | None = None) -> dict:
+def execute(command: str, timeout: int | None = None) -> dict[str, Any]:
     """Executes a command and returns the output"""
     timeout = timeout or COMMAND_TIMEOUT
     logger.info(f"Executing command: {command} (timeout: {timeout}s)")

@@ -1,5 +1,6 @@
 import re
 import shlex
+from typing import Any
 
 from config import ALLOWED_COMMANDS
 from utils import get_logger
@@ -35,7 +36,7 @@ class ValidationError(Exception):
     """Exception raised when a validation error occurs"""
 
 
-def validate_tool_name(name: str) -> dict:
+def validate_tool_name(name: str) -> dict[str, Any]:
     """Validates a tool name"""
     command_config = ALLOWED_COMMANDS.get(name)
     if command_config is None:
@@ -44,7 +45,7 @@ def validate_tool_name(name: str) -> dict:
     return command_config
 
 
-def validate_parameters(parameter: str) -> str:
+def validate_parameters(parameter: str | None) -> str:
     """Validates a parameters"""
     if parameter is None or str(parameter).strip() == "":
         raise ValidationError("Parâmetro obrigatório está vazio.")
@@ -63,10 +64,10 @@ def validate_parameters(parameter: str) -> str:
     return shlex.quote(parameter)
 
 
-def mount_command(name: str, parameter: dict | None = None) -> str:
+def mount_command(name: str, parameter: dict[str, Any] | None = None) -> str:
     """Mounts a command"""
     command_config = validate_tool_name(name)
-    template = command_config["comando"]
+    template: str = command_config["comando"]
     parameter = parameter or {}
 
     requires_parameter = command_config.get("requer_parametro")

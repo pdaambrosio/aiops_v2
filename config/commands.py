@@ -1,4 +1,6 @@
-ALLOWED_COMMANDS = {
+from typing import Any
+
+ALLOWED_COMMANDS: dict[str, dict[str, Any]] = {
     # === SERVIÇOS ===
     "status_nginx": {
         "comando": "systemctl status nginx",
