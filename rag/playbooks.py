@@ -1,6 +1,9 @@
 from functools import lru_cache
+from typing import cast
 
 import chromadb
+from chromadb.api.models.Collection import Collection
+from chromadb.api.types import Embeddable, EmbeddingFunction
 
 from config import (
     CHROMA_COLLECTION,
@@ -22,10 +25,11 @@ def _load_playbook_files() -> dict[str, str]:
 
 
 @lru_cache(maxsize=1)
-def get_collection():
+def get_collection() -> Collection:
     client = chromadb.PersistentClient(path=str(CHROMA_DIR))
     collection = client.get_or_create_collection(
-        CHROMA_COLLECTION, embedding_function=CompactEmbeddingFunctionDMR()
+        CHROMA_COLLECTION,
+        embedding_function=cast(EmbeddingFunction[Embeddable], CompactEmbeddingFunctionDMR()),
     )
 
     if collection.count() == 0:
@@ -44,6 +48,9 @@ def search_playbook(query: str, k: int = PLAYBOOK_TOP_K) -> str | None:
         return None
 
     result = collection.query(query_texts=[query], n_results=k)
+    if not result["documents"] or not result["distances"]:
+        return None
+
     documents = result["documents"][0]
     distances = result["distances"][0]
 
@@ -59,4 +66,5 @@ def search_playbook(query: str, k: int = PLAYBOOK_TOP_K) -> str | None:
         return None
 
     logger.info(f"playbooks: candidato {best_id} (distancia={best_distance:.4f})")
-    return documents[0]
+    best_document: str = documents[0]
+    return best_document
