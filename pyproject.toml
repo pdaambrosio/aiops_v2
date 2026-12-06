@@ -32,6 +32,7 @@ source = ["agents", "config", "core", "rag", "utils", "main"]
 fail_under = 85
 show_missing = true
 skip_covered = true
+exclude_also = ['if __name__ == "__main__":']
 
 [tool.mypy]
 python_version = "3.13"
