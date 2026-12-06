@@ -30,8 +30,10 @@ Definidas no `pyproject.toml`:
 | `pydantic` | 2.13.4 |
 | `chromadb` | 1.5.9 |
 | `requests` | 2.34.2 |
+| `fastapi` | 0.165.2 |
+| `uvicorn` | 0.54.0 |
 
-Ferramentas de desenvolvimento (grupo `dev`): `pytest`, `pytest-cov`, `ruff` e `mypy`.
+Ferramentas de desenvolvimento (grupo `dev`): `pytest`, `pytest-cov`, `httpx2`, `ruff` e `mypy`.
 
 ---
 
@@ -94,6 +96,43 @@ Para encerrar: `sair`, `exit`, `quit`, `q` ou `Ctrl+D`.
 
 ---
 
+## API HTTP
+
+O mesmo agente também pode ser usado por HTTP:
+
+```bash
+uv run python -m api
+```
+
+A API sobe em `http://127.0.0.1:8000`, e a documentação interativa fica em
+`http://127.0.0.1:8000/docs`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/health` | `200` se o servidor de modelos responde, `503` se não |
+| `POST` | `/diagnose` | recebe `{"pergunta": "...", "sessao_id": "..."}` e devolve o relatório ou os comandos que aguardam confirmação |
+| `POST` | `/diagnose/{diagnostico_id}/confirmacao` | recebe `{"aprovar": true}` ou `{"aprovar": false}` e conclui o diagnóstico |
+
+Comandos que pedem confirmação no terminal (`ping`, `curl_test`, `docker_logs`)
+fazem a resposta voltar com `"status": "aguardando_confirmacao"`, a lista de
+`pendentes` e um `diagnostico_id`:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/diagnose \
+  -H 'Content-Type: application/json' \
+  -d '{"pergunta": "o ip 8.8.8.8 está respondendo?"}'
+
+curl -s -X POST http://127.0.0.1:8000/diagnose/<diagnostico_id>/confirmacao \
+  -H 'Content-Type: application/json' \
+  -d '{"aprovar": true}'
+```
+
+Envie o `sessao_id` devolvido nas perguntas seguintes para manter o contexto
+da conversa. As sessões ficam em memória e se perdem quando o servidor
+reinicia. A API não tem autenticação e escuta só em `127.0.0.1` por padrão.
+
+---
+
 ## Configuração
 
 As opções podem ser sobrescritas por variáveis de ambiente.
@@ -114,6 +153,9 @@ As opções podem ser sobrescritas por variáveis de ambiente.
 | `MAX_ERROR_LENGTH` | `1000` | tamanho máximo do erro enviado ao modelo |
 | `LOG_LEVEL` | `INFO` | nível de log |
 | `DEBUG` | `false` | modo de depuração |
+| `API_HOST` | `127.0.0.1` | endereço da API HTTP |
+| `API_PORT` | `8000` | porta da API HTTP |
+| `API_MAX_SESSIONS` | `100` | sessões de conversa mantidas em memória pela API |
 
 Exemplo:
 
