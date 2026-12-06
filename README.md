@@ -30,7 +30,8 @@ Definidas no `pyproject.toml`:
 | `pydantic` | 2.13.4 |
 | `chromadb` | 1.5.9 |
 | `requests` | 2.34.2 |
-| `pytest` | 9.1.1 |
+
+Ferramentas de desenvolvimento (grupo `dev`): `pytest`, `pytest-cov`, `ruff` e `mypy`.
 
 ---
 
@@ -154,11 +155,32 @@ rm -rf .chroma/
 
 ```bash
 # testes rápidos, sem modelo rodando
-uv run pytest tests/ --ignore=tests/test_e2e.py
+uv run pytest -m "not e2e"
 
 # testes ponta a ponta, com o modelo real
-uv run pytest tests/test_e2e.py
+uv run pytest -m e2e
+
+# lint, formatação e tipos
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
 ```
+
+### Avaliação do modelo
+
+O conjunto em `evals/` roda o agente com o modelo real e saídas simuladas dos
+comandos, e mede se ele escolhe as ferramentas certas, injeta o playbook certo
+e detecta o problema corretamente:
+
+```bash
+# todos os casos, 3 repetições cada
+uv run python -m evals.run_evals
+
+# um caso específico
+uv run python -m evals.run_evals --caso disco_cheio --repeticoes 1
+```
+
+Os detalhes de cada execução ficam em `evals/resultados/`.
 
 ---
 

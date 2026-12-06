@@ -19,22 +19,22 @@ def step(tool="memoria_livre", comando="free -h", alertas=None):
     }
 
 
-def test_primeira_rodada_manda_a_pergunta_pura():
+def test_first_round_sends_the_plain_question():
     assert mount_human_choice("como está a memória?", []) == "como está a memória?"
 
 
-def test_rodada_seguinte_inclui_o_que_ja_foi_executado():
+def test_next_round_includes_what_was_already_executed():
     saida = mount_human_choice("como estão cpu e disco?", ["top_cpu", "espaco_disco"])
 
     assert "Pergunta atual do usuário: como estão cpu e disco?" in saida
     assert "Comandos já executados nesta investigação: top_cpu, espaco_disco" in saida
 
 
-def test_rodada_seguinte_nao_tem_quebras_de_linha_duplicadas():
+def test_next_round_has_no_duplicated_line_breaks():
     assert "\n\n\n" not in mount_human_choice("cpu?", ["top_cpu"])
 
 
-def test_pergunta_de_seguimento_inclui_a_conversa_anterior():
+def test_follow_up_question_includes_previous_conversation():
     conversa = [{"pergunta": "como está a memória?", "resposta": "Normal."}]
     saida = mount_human_choice("e os processos?", [], conversa)
 
@@ -43,7 +43,7 @@ def test_pergunta_de_seguimento_inclui_a_conversa_anterior():
     assert "Pergunta atual do usuário: e os processos?" in saida
 
 
-def test_analise_recebe_todas_as_observacoes_da_rodada():
+def test_analysis_receives_every_observation_of_the_round():
     saida = mount_human_analysis("q", ["$ free -h\nMem: 3.9Gi", "$ df -h\n/dev/sda1 21% /"])
 
     assert "$ free -h" in saida
@@ -51,7 +51,7 @@ def test_analise_recebe_todas_as_observacoes_da_rodada():
     assert saida.endswith("Analise os resultados e responda ao usuário.")
 
 
-def test_decide_next_lista_tools_e_alertas():
+def test_decide_next_lists_tools_and_alerts():
     saida = mount_next_human_choice(
         "q", [step(), step("status_nginx", "systemctl status nginx", ["comando_falhou"])]
     )
@@ -60,18 +60,18 @@ def test_decide_next_lista_tools_e_alertas():
     assert "2, tool=status_nginx | alertas=comando_falhou" in saida
 
 
-def test_decide_next_inclui_as_analises_da_rodada():
+def test_decide_next_includes_the_round_analyses():
     saida = mount_next_human_choice("q", [step()], ["Memória com folga."])
 
     assert "Análises:" in saida
     assert "- Memória com folga." in saida
 
 
-def test_decide_next_sem_analises_nao_imprime_secao():
+def test_decide_next_without_analyses_prints_no_section():
     assert "Análises:" not in mount_next_human_choice("q", [step()])
 
 
-def test_finalize_lista_comando_e_saida():
+def test_finalize_lists_command_and_output():
     saida = mount_end_human_choice("q", [step()], ["analise consolidada"])
 
     assert "$ free -h" in saida
@@ -80,7 +80,7 @@ def test_finalize_lista_comando_e_saida():
     assert "Escreva a resposta final" in saida
 
 
-def test_finalize_inclui_os_alertas_de_cada_passo():
+def test_finalize_includes_each_step_alerts():
     saida = mount_end_human_choice(
         "q", [step("tamanho_diretorios", "du -xsh /*", ["comando_falhou"])]
     )
@@ -88,18 +88,18 @@ def test_finalize_inclui_os_alertas_de_cada_passo():
     assert "alertas: comando_falhou" in saida
 
 
-def test_finalize_marca_passo_sem_alerta_como_nenhum():
+def test_finalize_marks_step_without_alert_as_none():
     assert "alertas: nenhum" in mount_end_human_choice("q", [step()])
 
 
-def test_finalize_aceita_ser_chamado_sem_analises():
+def test_finalize_accepts_being_called_without_analyses():
     saida = mount_end_human_choice("q", [step()])
 
     assert "$ free -h" in saida
     assert "Analises:" not in saida
 
 
-def test_finalize_inclui_a_conversa_anterior():
+def test_finalize_includes_previous_conversation():
     conversa = [{"pergunta": "como está a memória?", "resposta": "Normal."}]
     saida = mount_end_human_choice("e o disco?", [step()], conversation=conversa)
 
@@ -107,7 +107,7 @@ def test_finalize_inclui_a_conversa_anterior():
     assert "- Pergunta: como está a memória?" in saida
 
 
-def test_finalize_inclui_o_trecho_do_playbook():
+def test_finalize_includes_the_playbook_excerpt():
     saida = mount_end_human_choice("q", [step()], playbook="# Disco cheio\nSintoma: ...")
 
     assert "Trecho de runbook interno relevante" in saida
@@ -115,21 +115,21 @@ def test_finalize_inclui_o_trecho_do_playbook():
     assert saida.endswith("Escreva a resposta final consolidada do usuário.")
 
 
-def test_finalize_sem_playbook_nao_cita_runbook():
+def test_finalize_without_playbook_does_not_mention_runbook():
     assert "runbook" not in mount_end_human_choice("q", [step()]).lower()
 
 
-def test_decide_next_usa_o_nome_real_do_campo_do_schema():
+def test_decide_next_uses_the_real_schema_field_name():
     assert "needs_more" in NextDecision.model_fields
     assert "needs_more" in SYSTEM_DECIDE_NEXT
 
 
-def test_decide_next_pede_verificacao_de_cobertura():
+def test_decide_next_asks_for_coverage_check():
     assert "COBERTURA" in SYSTEM_DECIDE_NEXT
     assert "ainda NÃO foi investigado" in SYSTEM_DECIDE_NEXT
 
 
-def test_finalize_instrui_a_nao_preencher_lacuna_de_comando_que_falhou():
+def test_finalize_instructs_not_to_fill_gaps_from_failed_commands():
     assert "comando_falhou" in SYSTEM_FINALIZE
     assert "Nunca preencha a lacuna com a saída de outro" in SYSTEM_FINALIZE
 

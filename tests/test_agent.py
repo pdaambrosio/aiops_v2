@@ -110,7 +110,7 @@ def test_diagnostic_result_defaults():
     assert result.error is None
 
 
-def test_diagnostic_result_nao_compartilha_mutaveis_entre_instancias():
+def test_diagnostic_result_does_not_share_mutables_between_instances():
     """parameter/alerts usam default_factory -- duas instâncias não podem
     apontar para o mesmo dict/list."""
     a = DiagnosticResult(question="a")
@@ -124,7 +124,7 @@ def test_diagnostic_result_nao_compartilha_mutaveis_entre_instancias():
 # ---------- __init__ ----------
 
 
-def test_init_faz_bind_de_todas_as_tools_da_whitelist(make_agent):
+def test_init_binds_every_whitelisted_tool(make_agent):
     agente, fake = make_agent()
     assert {t.name for t in fake.bound_tools} == set(ALLOWED_COMMANDS.keys())
     assert agente.llm is fake
@@ -134,7 +134,7 @@ def test_init_faz_bind_de_todas_as_tools_da_whitelist(make_agent):
 # ---------- _select_tool ----------
 
 
-def test_select_tool_monta_system_choice_e_pergunta(make_agent):
+def test_select_tool_builds_system_choice_and_question(make_agent):
     agente, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
 
     tool_calls = agente._select_tool("os containers estão rodando?")
@@ -145,12 +145,12 @@ def test_select_tool_monta_system_choice_e_pergunta(make_agent):
     assert human.content == "os containers estão rodando?"
 
 
-def test_select_tool_devolve_lista_vazia_quando_tool_calls_e_none(make_agent):
+def test_select_tool_returns_empty_list_when_tool_calls_is_none(make_agent):
     agente, _ = make_agent(tool_calls=None)
     assert agente._select_tool("bom dia") == []
 
 
-def test_select_tool_usa_llm_com_tools_e_nao_o_llm_puro(make_agent):
+def test_select_tool_uses_llm_with_tools_not_plain_llm(make_agent):
     """A escolha da tool precisa passar pelo llm_with_tools; se fosse no
     self.llm o modelo não veria as tools disponíveis."""
     agente, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
@@ -162,7 +162,7 @@ def test_select_tool_usa_llm_com_tools_e_nao_o_llm_puro(make_agent):
 # ---------- _analyze ----------
 
 
-def test_analyze_monta_system_analysis_e_mensagem_humana(make_agent):
+def test_analyze_builds_system_analysis_and_human_message(make_agent):
     agente, fake = make_agent(content="Memória saudável.")
 
     analise = agente._analyze("e a memória?", "memoria_livre", "$ free -h\nMem: 3.9Gi")
@@ -178,7 +178,7 @@ def test_analyze_monta_system_analysis_e_mensagem_humana(make_agent):
 # ---------- diagnose: LLM não escolheu tool ----------
 
 
-def test_diagnose_sem_tool_calls_retorna_erro_e_nao_executa_nada(make_agent, fake_execute):
+def test_diagnose_without_tool_calls_returns_error_and_runs_nothing(make_agent, fake_execute):
     calls = fake_execute()
     agente, fake = make_agent(tool_calls=[])
 
@@ -196,7 +196,7 @@ def test_diagnose_sem_tool_calls_retorna_erro_e_nao_executa_nada(make_agent, fak
 # ---------- diagnose: tool fora da whitelist ----------
 
 
-def test_diagnose_tool_fora_da_whitelist_nao_executa_comando(make_agent, fake_execute):
+def test_diagnose_tool_outside_whitelist_runs_no_command(make_agent, fake_execute):
     calls = fake_execute()
     agente, fake = make_agent(tool_calls=[{"name": "rm_rf_slash", "args": {}}])
 
@@ -213,7 +213,7 @@ def test_diagnose_tool_fora_da_whitelist_nao_executa_comando(make_agent, fake_ex
 # ---------- diagnose: validação bloqueou ----------
 
 
-def test_diagnose_validation_error_virou_erro_no_resultado(make_agent, fake_execute):
+def test_diagnose_validation_error_becomes_result_error(make_agent, fake_execute):
     fake_execute(raises=ValidationError("Parâmetro 'x; rm -rf /' contém caracteres não permitidos"))
     agente, fake = make_agent(tool_calls=[{"name": "ping", "args": {"host": "x; rm -rf /"}}])
 
@@ -227,7 +227,7 @@ def test_diagnose_validation_error_virou_erro_no_resultado(make_agent, fake_exec
     assert fake.analysis_calls == 0
 
 
-def test_diagnose_nao_engole_excecao_inesperada(make_agent, fake_execute):
+def test_diagnose_does_not_swallow_unexpected_exception(make_agent, fake_execute):
     """Só ValidationError é tratada -- outros erros devem propagar em vez de
     virar um diagnóstico silenciosamente vazio."""
     fake_execute(raises=RuntimeError("boom"))
@@ -240,7 +240,7 @@ def test_diagnose_nao_engole_excecao_inesperada(make_agent, fake_execute):
 # ---------- diagnose: caminho feliz ----------
 
 
-def test_diagnose_caminho_feliz_sem_parametro(make_agent, fake_execute):
+def test_diagnose_happy_path_without_parameter(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
     agente, fake = make_agent(
         tool_calls=[{"name": "memoria_livre", "args": {}}],
@@ -259,7 +259,7 @@ def test_diagnose_caminho_feliz_sem_parametro(make_agent, fake_execute):
     assert calls == [("memoria_livre", {})]
 
 
-def test_diagnose_caminho_feliz_com_parametro(make_agent, fake_execute):
+def test_diagnose_happy_path_with_parameter(make_agent, fake_execute):
     calls = fake_execute(
         return_value=summary(comando="docker logs --tail=50 nginx", text="log1\nlog2")
     )
@@ -273,7 +273,7 @@ def test_diagnose_caminho_feliz_com_parametro(make_agent, fake_execute):
     assert calls == [("docker_logs", {"container": "nginx"})]
 
 
-def test_diagnose_propaga_alertas_do_summarize(make_agent, fake_execute):
+def test_diagnose_propagates_summarize_alerts(make_agent, fake_execute):
     fake_execute(
         return_value=summary(
             comando="systemctl status nginx",
@@ -289,7 +289,7 @@ def test_diagnose_propaga_alertas_do_summarize(make_agent, fake_execute):
     assert result.error is None  # alerta não é erro do agente
 
 
-def test_diagnose_passa_observacao_formatada_para_o_analyze(make_agent, fake_execute):
+def test_diagnose_passes_formatted_observation_to_analyze(make_agent, fake_execute):
     """O que chega ao LLM de análise é a saída de _format_to_llm -- com o
     comando prefixado e os alertas anexados."""
     fake_execute(
@@ -311,7 +311,7 @@ def test_diagnose_passa_observacao_formatada_para_o_analyze(make_agent, fake_exe
     assert "status_nginx" in human.content
 
 
-def test_diagnose_usa_apenas_a_primeira_tool_escolhida(make_agent, fake_execute):
+def test_diagnose_uses_only_the_first_chosen_tool(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
     agente, _ = make_agent(
         tool_calls=[
@@ -326,7 +326,7 @@ def test_diagnose_usa_apenas_a_primeira_tool_escolhida(make_agent, fake_execute)
     assert len(calls) == 1
 
 
-def test_diagnose_args_ausente_virou_dict_vazio(make_agent, fake_execute):
+def test_diagnose_missing_args_becomes_empty_dict(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
     agente, _ = make_agent(tool_calls=[{"name": "memoria_livre"}])
 
@@ -336,7 +336,7 @@ def test_diagnose_args_ausente_virou_dict_vazio(make_agent, fake_execute):
     assert calls == [("memoria_livre", {})]
 
 
-def test_diagnose_args_none_virou_dict_vazio(make_agent, fake_execute):
+def test_diagnose_none_args_becomes_empty_dict(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
     agente, _ = make_agent(tool_calls=[{"name": "memoria_livre", "args": None}])
 
@@ -346,7 +346,7 @@ def test_diagnose_args_none_virou_dict_vazio(make_agent, fake_execute):
     assert calls == [("memoria_livre", {})]
 
 
-def test_diagnose_preserva_a_pergunta_original(make_agent, fake_execute):
+def test_diagnose_keeps_the_original_question(make_agent, fake_execute):
     fake_execute(return_value=summary())
     agente, _ = make_agent(tool_calls=[{"name": "memoria_livre", "args": {}}])
 

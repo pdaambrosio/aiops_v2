@@ -109,7 +109,7 @@ def build_graph(monkeypatch):
 # ---------- memória de conversa (Fase 4) ----------
 
 
-def test_segunda_pergunta_recebe_contexto_da_primeira(build_graph):
+def test_second_question_receives_context_from_the_first(build_graph):
     graph, fake_llm = build_graph()
 
     graph.diagnose("como está a memória?")
@@ -124,7 +124,7 @@ def test_segunda_pergunta_recebe_contexto_da_primeira(build_graph):
     assert "Resposta final consolidada fake." in prompt_humano
 
 
-def test_tool_da_pergunta_anterior_pode_ser_reescolhida(build_graph):
+def test_tool_from_previous_question_can_be_chosen_again(build_graph):
     """'executed' é por pergunta, não por sessão -- sem isso, memoria_livre
     nunca mais seria escolhida depois da primeira pergunta."""
     graph, _ = build_graph()
@@ -135,7 +135,7 @@ def test_tool_da_pergunta_anterior_pode_ser_reescolhida(build_graph):
     assert [s["tool"] for s in resultado_2.history] == ["memoria_livre"]
 
 
-def test_janela_de_conversa_e_limitada(build_graph):
+def test_conversation_window_is_limited(build_graph):
     """Com max_conversation_turns=1, só a pergunta imediatamente anterior
     entra no prompt -- as mais antigas saem da janela."""
     graph, fake_llm = build_graph(max_conversation_turns=1)
@@ -154,7 +154,7 @@ def test_janela_de_conversa_e_limitada(build_graph):
     assert "pergunta numero 0" not in prompt_humano
 
 
-def test_resposta_final_e_renderizada_a_partir_do_relatorio(build_graph):
+def test_final_answer_is_rendered_from_the_report(build_graph):
     graph, _ = build_graph()
     resultado = graph.diagnose("como está a memória?")
 
@@ -163,7 +163,7 @@ def test_resposta_final_e_renderizada_a_partir_do_relatorio(build_graph):
     assert resultado.report.severidade == "nenhuma"
 
 
-def test_finalize_usa_o_schema_do_relatorio(build_graph):
+def test_finalize_uses_the_report_schema(build_graph):
     graph, fake_llm = build_graph()
     graph.diagnose("como está a memória?")
 
@@ -172,14 +172,14 @@ def test_finalize_usa_o_schema_do_relatorio(build_graph):
     assert "Escreva a resposta final" in system
 
 
-def test_memoria_guarda_so_a_interpretacao(build_graph):
+def test_memory_keeps_only_the_interpretation(build_graph):
     graph, _ = build_graph()
     graph.diagnose("como está a memória?")
 
     assert graph.conversation[-1]["resposta"] == "Resposta final consolidada fake."
 
 
-def test_falha_no_relatorio_cai_no_texto_de_contingencia(build_graph):
+def test_report_failure_falls_back_to_contingency_text(build_graph):
     graph, fake_llm = build_graph()
     fake_llm.with_structured_output(DiagnosisReport).invoke.side_effect = Exception(
         "schema inválido"
@@ -193,7 +193,7 @@ def test_falha_no_relatorio_cai_no_texto_de_contingencia(build_graph):
     assert graph.conversation[-1]["resposta"] == resultado.final_answer
 
 
-def test_sem_investigacao_nao_ha_relatorio(build_graph):
+def test_no_investigation_means_no_report(build_graph):
     graph, _ = build_graph(calls=())
     resultado = graph.diagnose("apaga tudo aí")
 
@@ -201,7 +201,7 @@ def test_sem_investigacao_nao_ha_relatorio(build_graph):
     assert "Tente reformular" in resultado.final_answer
 
 
-def test_relatorio_vazio_e_tentado_de_novo(build_graph):
+def test_empty_report_is_retried(build_graph):
     graph, fake_llm = build_graph()
     report_llm = fake_llm.with_structured_output(DiagnosisReport)
     report_llm.invoke.side_effect = [None, report_llm.invoke.return_value]
@@ -212,14 +212,14 @@ def test_relatorio_vazio_e_tentado_de_novo(build_graph):
     assert report_llm.invoke.call_count == 2
 
 
-def _prompt_do_finalize(fake_llm) -> str:
+def _finalize_prompt(fake_llm) -> str:
     report_llm = fake_llm.with_structured_output(DiagnosisReport)
     content: str = report_llm.invoke.call_args.args[0][1].content
     return content
 
 
 @pytest.fixture
-def saida_com_alerta(monkeypatch):
+def output_with_alert(monkeypatch):
     monkeypatch.setattr(
         "agents.graph.execute",
         lambda command, timeout=None: {
@@ -233,62 +233,60 @@ def saida_com_alerta(monkeypatch):
 
 
 @pytest.fixture
-def consultas(monkeypatch):
+def queries(monkeypatch):
     feitas = []
 
-    def search_playbook_registrando(query):
+    def recording_search_playbook(query):
         feitas.append(query)
         return "PLAYBOOK FAKE: rode df -h."
 
-    monkeypatch.setattr("agents.graph.search_playbook", search_playbook_registrando)
+    monkeypatch.setattr("agents.graph.search_playbook", recording_search_playbook)
     return feitas
 
 
-def test_playbook_aparece_no_prompt_do_finalize(build_graph, saida_com_alerta, consultas):
+def test_playbook_appears_in_the_finalize_prompt(build_graph, output_with_alert, queries):
     graph, fake_llm = build_graph(calls=(("espaco_disco", None),))
     graph.diagnose("o disco está cheio?")
 
-    assert "PLAYBOOK FAKE" in _prompt_do_finalize(fake_llm)
+    assert "PLAYBOOK FAKE" in _finalize_prompt(fake_llm)
 
 
-def test_sem_alertas_o_rag_nao_e_consultado(build_graph, consultas):
+def test_without_alerts_rag_is_not_queried(build_graph, queries):
     graph, fake_llm = build_graph()
     graph.diagnose("como está a memória?")
 
-    assert consultas == []
-    assert "runbook" not in _prompt_do_finalize(fake_llm).lower()
+    assert queries == []
+    assert "runbook" not in _finalize_prompt(fake_llm).lower()
 
 
-def test_busca_do_playbook_inclui_os_alertas_da_investigacao(
-    build_graph, saida_com_alerta, consultas
-):
+def test_playbook_search_includes_investigation_alerts(build_graph, output_with_alert, queries):
     graph, _ = build_graph(calls=(("espaco_disco", None),))
     graph.diagnose("o disco está cheio?")
 
-    assert consultas == ["o disco está cheio? disco_acima_de_90%"]
+    assert queries == ["o disco está cheio? disco_acima_de_90%"]
 
 
-def test_retrieve_playbook_nao_roda_sem_investigacao(build_graph, consultas):
+def test_retrieve_playbook_does_not_run_without_investigation(build_graph, queries):
     graph, _ = build_graph(calls=())
     graph.diagnose("apaga tudo aí")
 
-    assert consultas == []
+    assert queries == []
 
 
-def test_falha_na_busca_nao_derruba_a_pergunta(build_graph, saida_com_alerta, monkeypatch):
-    def busca_quebrada(query):
+def test_search_failure_does_not_break_the_question(build_graph, output_with_alert, monkeypatch):
+    def broken_search(query):
         raise ConnectionError("DMR fora do ar")
 
-    monkeypatch.setattr("agents.graph.search_playbook", busca_quebrada)
+    monkeypatch.setattr("agents.graph.search_playbook", broken_search)
     graph, fake_llm = build_graph(calls=(("espaco_disco", None),))
 
     resultado = graph.diagnose("o disco está cheio?")
 
     assert resultado.report is not None
-    assert "runbook" not in _prompt_do_finalize(fake_llm).lower()
+    assert "runbook" not in _finalize_prompt(fake_llm).lower()
 
 
-def test_relatorio_no_checkpoint_sem_aviso_de_tipo_nao_registrado(build_graph, caplog):
+def test_report_in_checkpoint_without_unregistered_type_warning(build_graph, caplog):
     graph, _ = build_graph()
     serde = graph.checkpointer.serde
     relatorio = DiagnosisReport(
@@ -304,3 +302,10 @@ def test_relatorio_no_checkpoint_sem_aviso_de_tipo_nao_registrado(build_graph, c
 
     assert volta["report"] == relatorio
     assert "unregistered type" not in caplog.text
+
+
+def test_extra_round_without_new_tool_still_queries_rag(build_graph, output_with_alert, queries):
+    graph, _ = build_graph(calls=(("espaco_disco", None),), needs_more_sequence=(True,))
+    graph.diagnose("o disco está cheio?")
+
+    assert queries == ["o disco está cheio? disco_acima_de_90%"]

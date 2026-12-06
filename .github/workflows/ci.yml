@@ -35,7 +35,7 @@ jobs:
         run: uv run mypy
 
       - name: Pytest - unit tests and coverage
-        run: uv run pytest --cov --cov-report=term-missing
+        run: uv run pytest -m "not e2e" --cov --cov-report=term-missing
 
       - name: Pip-audit - known vulnerabilities
         run: |
