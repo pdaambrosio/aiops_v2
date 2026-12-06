@@ -26,7 +26,7 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["aiops_v2"]
+source = ["agents", "config", "core", "rag", "utils", "main"]
 
 [tool.coverage.report]
 fail_under = 85
