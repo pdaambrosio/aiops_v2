@@ -1,5 +1,7 @@
 from functools import lru_cache
+
 from langchain_ollama import ChatOllama
+
 from config import (
     LLM_TEMPERATURE,
     OLLAMA_BASE_URL,

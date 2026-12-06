@@ -1,5 +1,6 @@
 from core.parser import detect_alerts
 
+
 def test_detecta_palavra_simple():
     assert "error" in detect_alerts("Connection error occurred")
 

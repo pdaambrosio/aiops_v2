@@ -17,7 +17,6 @@ from agents.prompts import SYSTEM_ANALYSIS, SYSTEM_CHOICE, setup_human_analysis
 from config import ALLOWED_COMMANDS
 from core import ValidationError
 
-
 # ---------- fakes / fixtures ----------
 
 class FakeBoundLLM:

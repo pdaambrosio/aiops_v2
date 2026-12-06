@@ -1,7 +1,8 @@
 import pytest
 import requests
+
 from agents.graph import AgentGraph
-from config import OLLAMA_MODEL, OLLAMA_BASE_URL, ALLOWED_COMMANDS
+from config import ALLOWED_COMMANDS, OLLAMA_BASE_URL, OLLAMA_MODEL
 
 
 def _reason_to_skip() -> str | None:

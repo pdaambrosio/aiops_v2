@@ -1,4 +1,5 @@
 from typing import Any
+
 from langchain_core.tools import StructuredTool
 from pydantic import Field, create_model
 
@@ -70,10 +71,9 @@ def build_tools() -> list[StructuredTool]:
 
 if __name__ == "__main__":
     # local tests
-    import json
     
     ## without parameter
-    print(f"\n WITHOUT PARAMETER")
+    print("\n WITHOUT PARAMETER")
     result_execute_tool_command = execute_tool_command('memoria_livre')
     test_without_create_tool = _create_tool('memoria_livre', ALLOWED_COMMANDS['memoria_livre'])
     # print(json.dumps(result_execute_tool_command, indent=2, ensure_ascii=False))
@@ -84,7 +84,7 @@ if __name__ == "__main__":
     print(test_without_create_tool.args_schema)
     
     ## with parameter
-    print(f"\n WITH PARAMETER")
+    print("\n WITH PARAMETER")
     parameter_result_execute_tool_command = execute_tool_command('curl_test', {'url':'https://www.google.com'})
     test_with_create_tool = _create_tool('curl_test', ALLOWED_COMMANDS['curl_test'])
     # print(json.dumps(parameter_result_execute_tool_command, indent=2, ensure_ascii=False))
@@ -95,7 +95,7 @@ if __name__ == "__main__":
     print(test_with_create_tool.args_schema)
     
     ## with error
-    print(f"\n WITH ERROR")
+    print("\n WITH ERROR")
     error_execute_tool_command = execute_tool_command('status_nginx')
     test_error_create_tool = _create_tool('status_nginx', ALLOWED_COMMANDS['status_nginx'])
     # print(_format_to_llm(error_execute_tool_command))

@@ -1,33 +1,34 @@
 import operator
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from typing import Annotated, Any, Callable, TypedDict
+from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
-from langgraph.types import Command, interrupt
 from langgraph.graph import END, StateGraph
+from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
 from agents.llm import get_llm
-from agents.report import DiagnosisReport, render_report
 from agents.prompts import (
     SYSTEM_ANALYSIS_MULTI,
-    SYSTEM_DECIDE_NEXT,
     SYSTEM_CHOICE,
+    SYSTEM_DECIDE_NEXT,
     SYSTEM_FINALIZE,
+    mount_end_human_choice,
     mount_human_analysis,
-    mount_next_human_choice,
     mount_human_choice,
-    mount_end_human_choice
+    mount_next_human_choice,
 )
+from agents.report import DiagnosisReport, render_report
 from agents.tools import _format_to_llm, build_tools
 from config import ALLOWED_COMMANDS, LLM_TOOL_TEMPERATURE
 from core import ValidationError, execute, mount_command, summarize_result
-from utils import get_logger
 from rag import search_playbook
+from utils import get_logger
 
 logger = get_logger(__name__)
 

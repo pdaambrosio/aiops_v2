@@ -1,6 +1,6 @@
 import sys
-from agents import AgentGraph
 
+from agents import AgentGraph
 from config import show_configs, validate_config
 from utils import get_logger
 

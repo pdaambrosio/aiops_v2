@@ -6,7 +6,6 @@ dependerem do sistema operacional local -- só validamos a lógica de
 formatação, geração de schema e encadeamento de chamadas.
 """
 import pytest
-from core.validator import ValidationError
 
 from agents.tools import (
     _create_tool,
@@ -15,7 +14,7 @@ from agents.tools import (
     execute_tool_command,
 )
 from config import ALLOWED_COMMANDS
-
+from core.validator import ValidationError
 
 # ---------- _format_to_llm ----------
 

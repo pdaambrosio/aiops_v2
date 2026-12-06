@@ -5,7 +5,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from agents.llm import get_llm
 from agents.prompts import SYSTEM_ANALYSIS, SYSTEM_CHOICE, setup_human_analysis
-from agents.tools import build_tools, execute_tool_command, _format_to_llm
+from agents.tools import _format_to_llm, build_tools, execute_tool_command
 from config import ALLOWED_COMMANDS
 from core import ValidationError
 from utils import get_logger

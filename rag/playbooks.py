@@ -1,12 +1,13 @@
+from functools import lru_cache
+
 import chromadb
 
-from functools import lru_cache
 from config import (
     CHROMA_COLLECTION,
     CHROMA_DIR,
     PLAYBOOK_MAX_DISTANCE,
     PLAYBOOK_TOP_K,
-    PLAYBOOKS_DIR
+    PLAYBOOKS_DIR,
 )
 from rag.embeddings import CompactEmbeddingFunctionDMR
 from utils import get_logger

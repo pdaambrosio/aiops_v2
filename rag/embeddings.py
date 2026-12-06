@@ -1,6 +1,6 @@
 import requests
-
 from chromadb.utils.embedding_functions import EmbeddingFunction
+
 from config import OLLAMA_BASE_URL, OLLAMA_EMBEDDINGS_MODEL
 
 

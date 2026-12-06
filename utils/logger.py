@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from config import LOG_LEVEL, LOG_FORMAT
+from config import LOG_FORMAT, LOG_LEVEL
 
 _configured = False
 

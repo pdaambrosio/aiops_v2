@@ -2,6 +2,7 @@ import os
 import re
 
 from utils import get_logger
+
 logger = get_logger(__name__)
 
 ALERT_WORDS = [
