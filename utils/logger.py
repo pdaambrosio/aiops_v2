@@ -1,7 +1,7 @@
 import logging
 import sys
 
-from config import LOG_LEVEL, LOG_FORMAT
+from config import LOG_FORMAT, LOG_LEVEL
 
 _configured = False
 
@@ -25,6 +25,6 @@ def configure_logger() -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
-    """ Get a logger for the package """
+    """Get a logger for the package"""
     configure_logger()
     return logging.getLogger(name)

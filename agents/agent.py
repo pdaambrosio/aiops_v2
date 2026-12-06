@@ -5,7 +5,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from agents.llm import get_llm
 from agents.prompts import SYSTEM_ANALYSIS, SYSTEM_CHOICE, setup_human_analysis
-from agents.tools import build_tools, execute_tool_command, _format_to_llm
+from agents.tools import _format_to_llm, build_tools, execute_tool_command
 from config import ALLOWED_COMMANDS
 from core import ValidationError
 from utils import get_logger
@@ -16,9 +16,10 @@ logger = get_logger(__name__)
 @dataclass
 class DiagnosticResult:
     """Complete diagnostic result"""
+
     question: str
     tool: str | None = None
-    parameter: dict = field(default_factory=dict)
+    parameter: dict[str, Any] = field(default_factory=dict)
     command: str | None = None
     output: str | None = None
     alerts: list[str] = field(default_factory=list)
@@ -28,28 +29,27 @@ class DiagnosticResult:
 
 class DiagnosticAgent:
     """Agent class for diagnostics"""
-    def __init__(self):
+
+    def __init__(self) -> None:
         self.llm = get_llm()
         self.tools = build_tools()
         self.llm_with_tools = self.llm.bind_tools(self.tools)
 
     def _select_tool(self, question: str) -> list[Any]:
         """LLM select tool"""
-        message = [
-            SystemMessage(content=SYSTEM_CHOICE),
-            HumanMessage(content=question)
-        ]
+        message = [SystemMessage(content=SYSTEM_CHOICE), HumanMessage(content=question)]
 
         response = self.llm_with_tools.invoke(message)
         return response.tool_calls or []
 
-    def _analyze(self, question: str, tool: str, observation: str) -> str | list[str | dict[Any, Any]]:
+    def _analyze(self, question: str, tool: str, observation: str) -> str:
         """LLM analyze tool command"""
         message = [
             SystemMessage(content=SYSTEM_ANALYSIS),
-            HumanMessage(content=setup_human_analysis(question, tool, observation))
+            HumanMessage(content=setup_human_analysis(question, tool, observation)),
         ]
-        return self.llm.invoke(message).content
+        content = self.llm.invoke(message).content
+        return content if isinstance(content, str) else str(content)
 
     def diagnose(self, question: str) -> DiagnosticResult:
         """LLM diagnose tool command"""
@@ -57,9 +57,7 @@ class DiagnosticAgent:
 
         tool_calls = self._select_tool(question)
         if not tool_calls:
-            result.error = (
-                "O modelo não escolheu nenhuma ferramenta para esta pergunta."
-            )
+            result.error = "O modelo não escolheu nenhuma ferramenta para esta pergunta."
             result.analysis = (
                 "Não consegui mapear sua pergunta para um comando de diagnóstico "
                 "conhecido. Tente reformular (ex.: disco, memória, nginx, docker)."
