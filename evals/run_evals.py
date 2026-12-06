@@ -10,8 +10,8 @@ from unittest.mock import patch
 
 from agents.graph import AgentGraph
 from config import ALLOWED_COMMANDS, OLLAMA_MODEL, PLAYBOOKS_DIR
-from evals.casos import CASOS
-from evals.saidas import SAIDA_GENERICA, SAIDAS_NORMAIS
+from evals.cases import CASOS
+from evals.outputs import SAIDA_GENERICA, SAIDAS_NORMAIS
 from rag import search_playbook
 
 CRITERIOS = ("tools", "playbook", "problema")

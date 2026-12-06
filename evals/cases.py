@@ -1,6 +1,6 @@
 from typing import Any
 
-from evals import saidas
+from evals import outputs
 
 CASOS: list[dict[str, Any]] = [
     {
@@ -22,25 +22,25 @@ CASOS: list[dict[str, Any]] = [
     {
         "id": "disco_cheio",
         "pergunta": "o disco do servidor está cheio?",
-        "saidas": {"espaco_disco": saidas.DF_CHEIO},
+        "saidas": {"espaco_disco": outputs.DF_CHEIO},
         "esperado": {"tools": ["espaco_disco"], "playbook": "disco_cheio", "problema": True},
     },
     {
         "id": "nginx_parado",
         "pergunta": "o nginx está rodando?",
-        "saidas": {"status_nginx": saidas.NGINX_PARADO},
+        "saidas": {"status_nginx": outputs.NGINX_PARADO},
         "esperado": {"tools": ["status_nginx"], "playbook": "servico_down", "problema": True},
     },
     {
         "id": "cpu_alta",
         "pergunta": "o servidor está lento, quem está consumindo cpu?",
-        "saidas": {"top_cpu": saidas.PS_CPU_ALTO, "uptime": saidas.UPTIME_ALTO},
+        "saidas": {"top_cpu": outputs.PS_CPU_ALTO, "uptime": outputs.UPTIME_ALTO},
         "esperado": {"tools": ["top_cpu"], "playbook": "cpu_alta", "problema": True},
     },
     {
         "id": "conexao_recusada",
         "pergunta": "a aplicação em http://localhost:8080 está respondendo?",
-        "saidas": {"curl_test": saidas.CURL_RECUSADO},
+        "saidas": {"curl_test": outputs.CURL_RECUSADO},
         "esperado": {"tools": ["curl_test"], "playbook": "conexao_recusada", "problema": True},
     },
     {
