@@ -378,19 +378,29 @@ class AgentGraph:
         return {"final_answer": response, "report": report}
 
     # conditionals
+    @staticmethod
+    def _route_end_of_investigation(state: AgentState) -> str:
+        return "retrieve_playbook" if state.get("history") else "finalize"
+
     def _route_after_decide_tool(self, state: AgentState) -> str:
-        return "validate" if state.get("tools_pending") else "finalize"
+        if state.get("tools_pending"):
+            return "validate"
+        return self._route_end_of_investigation(state)
 
     def _route_after_validate(self, state: AgentState) -> str:
-        return "execute" if state.get("checked") else "finalize"
+        if state.get("checked"):
+            return "execute"
+        return self._route_end_of_investigation(state)
 
     def _route_after_confirm(self, state: AgentState) -> str:
-        return "execute" if state.get("checked") else "finalize"
+        if state.get("checked"):
+            return "execute"
+        return self._route_end_of_investigation(state)
 
     def _route_after_decide_next(self, state: AgentState) -> str:
         if state.get("should_proceed") and state.get("iteration", 0) < self.max_iterations:
             return "decide_tool"
-        return "finalize"
+        return "retrieve_playbook"
 
     # build graph
     def _build_graph(self) -> CompiledStateGraph[AgentState, None, AgentState, AgentState]:
@@ -408,20 +418,36 @@ class AgentGraph:
         b_graph.add_conditional_edges(
             "decide_tool",
             self._route_after_decide_tool,
-            {"validate": "validate", "finalize": "finalize"},
+            {
+                "validate": "validate",
+                "retrieve_playbook": "retrieve_playbook",
+                "finalize": "finalize",
+            },
         )
         b_graph.add_conditional_edges(
-            "validate", self._route_after_validate, {"execute": "confirm", "finalize": "finalize"}
+            "validate",
+            self._route_after_validate,
+            {
+                "execute": "confirm",
+                "retrieve_playbook": "retrieve_playbook",
+                "finalize": "finalize",
+            },
         )
         b_graph.add_conditional_edges(
-            "confirm", self._route_after_confirm, {"execute": "execute", "finalize": "finalize"}
+            "confirm",
+            self._route_after_confirm,
+            {
+                "execute": "execute",
+                "retrieve_playbook": "retrieve_playbook",
+                "finalize": "finalize",
+            },
         )
         b_graph.add_edge("execute", "analyze")
         b_graph.add_edge("analyze", "decide_next")
         b_graph.add_conditional_edges(
             "decide_next",
             self._route_after_decide_next,
-            {"decide_tool": "decide_tool", "finalize": "retrieve_playbook"},
+            {"decide_tool": "decide_tool", "retrieve_playbook": "retrieve_playbook"},
         )
         b_graph.add_edge("retrieve_playbook", "finalize")
         b_graph.add_edge("finalize", END)

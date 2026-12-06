@@ -304,3 +304,10 @@ def test_relatorio_no_checkpoint_sem_aviso_de_tipo_nao_registrado(build_graph, c
 
     assert volta["report"] == relatorio
     assert "unregistered type" not in caplog.text
+
+
+def test_rodada_extra_sem_tool_nova_ainda_consulta_o_rag(build_graph, saida_com_alerta, consultas):
+    graph, _ = build_graph(calls=(("espaco_disco", None),), needs_more_sequence=(True,))
+    graph.diagnose("o disco está cheio?")
+
+    assert consultas == ["o disco está cheio? disco_acima_de_90%"]
