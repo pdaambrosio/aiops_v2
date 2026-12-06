@@ -30,6 +30,10 @@ COMMAND_TIMEOUT = int(os.getenv("COMMAND_TIMEOUT", "30"))
 MAX_OUTPUT_LENGTH = int(os.getenv("MAX_OUTPUT_LENGTH", "5000"))
 MAX_ERROR_LENGTH = int(os.getenv("MAX_ERROR_LENGTH", "1000"))
 
+API_HOST = os.getenv("API_HOST", "127.0.0.1")
+API_PORT = int(os.getenv("API_PORT", "8000"))
+API_MAX_SESSIONS = int(os.getenv("API_MAX_SESSIONS", "100"))
+
 # Logs
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 LOG_FORMAT = "%(asctime)s | %(name)s | %(levelname)s | %(message)s"
