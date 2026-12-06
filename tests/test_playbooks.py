@@ -20,15 +20,15 @@ class FakeCollection:
 
 
 @pytest.fixture
-def colecao(monkeypatch):
-    def _usar(distance):
+def collection(monkeypatch):
+    def _use(distance):
         monkeypatch.setattr(playbooks, "get_collection", lambda: FakeCollection(distance))
 
-    return _usar
+    return _use
 
 
-def test_playbook_dentro_do_limiar_e_devolvido_e_logado_pelo_nome(colecao, caplog):
-    colecao(PLAYBOOK_MAX_DISTANCE - 0.1)
+def test_playbook_within_threshold_is_returned_and_logged_by_name(collection, caplog):
+    collection(PLAYBOOK_MAX_DISTANCE - 0.1)
 
     with caplog.at_level("INFO"):
         texto = playbooks.search_playbook("disco cheio")
@@ -38,8 +38,8 @@ def test_playbook_dentro_do_limiar_e_devolvido_e_logado_pelo_nome(colecao, caplo
     assert "candidato disco_cheio" in caplog.text
 
 
-def test_playbook_longe_demais_nao_e_devolvido_mas_aparece_no_log(colecao, caplog):
-    colecao(PLAYBOOK_MAX_DISTANCE + 0.1)
+def test_playbook_too_far_is_not_returned_but_is_logged(collection, caplog):
+    collection(PLAYBOOK_MAX_DISTANCE + 0.1)
 
     with caplog.at_level("INFO"):
         texto = playbooks.search_playbook("pergunta sem relação")

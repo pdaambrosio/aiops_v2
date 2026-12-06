@@ -3,7 +3,7 @@ import requests
 from config import settings
 
 
-def test_show_configs_alinha_os_dois_pontos(capsys):
+def test_show_configs_aligns_the_colons(capsys):
     settings.show_configs()
     linhas = [linha for linha in capsys.readouterr().out.splitlines() if ":" in linha]
 
@@ -11,11 +11,11 @@ def test_show_configs_alinha_os_dois_pontos(capsys):
     assert len(colunas) == 1, linhas
 
 
-def test_validate_config_sem_servidor_nao_cita_o_ollama(monkeypatch, capsys):
-    def get_quebrado(*args, **kwargs):
+def test_validate_config_without_server_does_not_mention_ollama(monkeypatch, capsys):
+    def broken_get(*args, **kwargs):
         raise requests.ConnectionError("recusado")
 
-    monkeypatch.setattr(requests, "get", get_quebrado)
+    monkeypatch.setattr(requests, "get", broken_get)
 
     assert settings.validate_config() is False
     saida = capsys.readouterr().out

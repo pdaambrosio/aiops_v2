@@ -10,34 +10,34 @@ from agents.llm import get_llm
 from config import LLM_TEMPERATURE, OLLAMA_MODEL, OLLAMA_NUM_CTX, OLLAMA_NUM_GPU
 
 
-def test_get_llm_repassa_num_ctx_e_num_gpu():
+def test_get_llm_forwards_num_ctx_and_num_gpu():
     llm = get_llm()
     assert llm.num_ctx == OLLAMA_NUM_CTX
     assert llm.num_gpu == OLLAMA_NUM_GPU
 
 
-def test_num_ctx_acima_do_padrao_do_ollama():
+def test_num_ctx_above_ollama_default():
     """4096 é o padrão do Ollama e é onde o prompt começa a ser truncado."""
     assert OLLAMA_NUM_CTX > 4096
 
 
-def test_settings_numericos_sao_int():
+def test_numeric_settings_are_int():
     """num_gpu chegava como str ao ChatOllama."""
     assert isinstance(OLLAMA_NUM_GPU, int)
     assert isinstance(OLLAMA_NUM_CTX, int)
 
 
-def test_get_llm_mantem_modelo_e_temperatura():
+def test_get_llm_keeps_model_and_temperature():
     llm = get_llm()
     assert llm.model == OLLAMA_MODEL
     assert llm.temperature == LLM_TEMPERATURE
 
 
-def test_get_llm_e_cacheado():
+def test_get_llm_is_cached():
     assert get_llm() is get_llm()
 
 
-def test_temperatura_da_escolha_de_tool_e_zero():
+def test_tool_choice_temperature_is_zero():
     """A mesma pergunta chegou a disparar 4 tools numa execução e 1 na
     seguinte; escolher tool é decisão, não redação."""
     from config import LLM_TOOL_TEMPERATURE
@@ -45,7 +45,7 @@ def test_temperatura_da_escolha_de_tool_e_zero():
     assert LLM_TOOL_TEMPERATURE == 0.0
 
 
-def test_cache_separa_instancias_por_temperatura():
+def test_cache_separates_instances_by_temperature():
     from config import LLM_TOOL_TEMPERATURE
 
     escolha = get_llm(LLM_TOOL_TEMPERATURE)
