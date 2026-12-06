@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.3.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Install project dependencies
+        run: uv sync --locked --dev
+
+      - name: Ruff - lint
+        run: uv run ruff check .
+
+      - name: Ruff - format
+        run: uv run ruff format --check .
+
+      - name: Mypy - check types
+        run: uv run mypy src tests
+
+      - name: Pytest - unit tests and coverage
+        run: uv run pytest --cov --cov-report=term-missing
+
+      - name: Pip-audit - known vulnerabilities
+        run: |
+          uv export --locked --no-emit-project --format requirements-txt -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 -r "$RUNNER_TEMP/requirements.txt" --require-hashes --disable-pip --progress-spinner off
