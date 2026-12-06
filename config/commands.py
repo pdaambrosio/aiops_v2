@@ -1,4 +1,6 @@
-ALLOWED_COMMANDS = {
+from typing import Any
+
+ALLOWED_COMMANDS: dict[str, dict[str, Any]] = {
     # === SERVIÇOS ===
     "status_nginx": {
         "comando": "systemctl status nginx",
@@ -21,7 +23,6 @@ ALLOWED_COMMANDS = {
         "seguranca": "media",
         "timeout": 15,
     },
-
     # === DOCKER ===
     "docker_ps": {
         "comando": "docker ps",
@@ -31,7 +32,9 @@ ALLOWED_COMMANDS = {
         "timeout": 10,
     },
     "docker_stats": {
-        "comando": "docker stats --no-stream --format 'table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}'",
+        "comando": (
+            "docker stats --no-stream --format 'table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}'"
+        ),
         "descricao": "Mostra consumo de recursos dos containers",
         "categoria": "docker",
         "seguranca": "media",
@@ -45,7 +48,6 @@ ALLOWED_COMMANDS = {
         "timeout": 10,
         "requer_parametro": "container",
     },
-
     # === LOGS ===
     "logs_nginx": {
         "comando": "journalctl -u nginx -n 50 --no-pager",
@@ -68,7 +70,6 @@ ALLOWED_COMMANDS = {
         "seguranca": "media",
         "timeout": 10,
     },
-
     # === DISCO ===
     "espaco_disco": {
         "comando": "df -h",
@@ -91,7 +92,6 @@ ALLOWED_COMMANDS = {
         "seguranca": "media",
         "timeout": 15,
     },
-
     # === REDE ===
     "conexoes_ativas": {
         "comando": "netstat -tuln | grep LISTEN",
@@ -123,7 +123,6 @@ ALLOWED_COMMANDS = {
         "timeout": 10,
         "requer_parametro": "url",
     },
-
     # === PROCESSOS ===
     "top_cpu": {
         "comando": "ps aux --sort=-%cpu | head -11",
@@ -139,7 +138,6 @@ ALLOWED_COMMANDS = {
         "seguranca": "media",
         "timeout": 10,
     },
-
     # === PACOTES ===
     "pacotes_atualizaveis": {
         "comando": "apt list --upgradable 2>/dev/null | head -20",
@@ -148,7 +146,6 @@ ALLOWED_COMMANDS = {
         "seguranca": "media",
         "timeout": 15,
     },
-
     # === SISTEMA ===
     "uptime": {
         "comando": "uptime",

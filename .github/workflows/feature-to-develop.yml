@@ -1,0 +1,56 @@
+name: Feature → develop
+
+on:
+  push:
+    branches:
+      - "feature/**"
+
+concurrency:
+  group: feature-to-develop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  merge:
+    name: PR + merge by develop
+    needs: ci
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+
+    steps:
+      - name: Create PR to develop (if it don't yet exist)
+        run: |
+          PR=$(gh pr list --head "$BRANCH" --base develop --state open \
+                 --json number --jq '.[0].number')
+
+          if [ -z "$PR" ]; then
+            gh pr create \
+              --base develop \
+              --head "$BRANCH" \
+              --title "Merge $BRANCH → develop" \
+              --body "PR automático. CI (ruff, mypy, pytest) passou no commit \`${GITHUB_SHA::7}\`."
+          else
+            echo "PR #$PR já existe, seguindo para o merge."
+          fi
+
+      - name: Merge to develop
+        run: gh pr merge "$BRANCH" --merge
+
+      - name: Delete feature branch
+        run: |
+          STATE=$(gh pr view "$BRANCH" --json state --jq '.state')
+
+          if [ "$STATE" = "MERGED" ]; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$BRANCH"
+            echo "Branch $BRANCH removida após o merge."
+          else
+            echo "PR de $BRANCH está em $STATE; branch mantida."
+          fi

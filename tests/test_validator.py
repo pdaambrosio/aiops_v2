@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import pytest
 
 from core.validator import (
@@ -47,16 +49,19 @@ def test_validate_parameters_strip_espacos_nas_bordas():
     assert validate_parameters("  nginx  ") == "nginx"
 
 
-@pytest.mark.parametrize("payload", [
-    "nginx; rm -rf /",
-    "nginx && echo pwned",
-    "nginx | cat /etc/passwd",
-    "`whoami`",
-    "$(whoami)",
-    "container{1}",
-    "container[0]",
-    "a\\b",
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        "nginx; rm -rf /",
+        "nginx && echo pwned",
+        "nginx | cat /etc/passwd",
+        "`whoami`",
+        "$(whoami)",
+        "container{1}",
+        "container[0]",
+        "a\\b",
+    ],
+)
 def test_validate_parameters_bloqueia_caracteres_perigosos(payload):
     with pytest.raises(ValidationError):
         validate_parameters(payload)
@@ -103,7 +108,7 @@ def test_mount_command_parametro_com_injecao_e_bloqueado():
 
 def test_mount_command_string_no_lugar_de_dict_falha():
     with pytest.raises(AttributeError):
-        mount_command("curl_test", "https://google.com")
+        mount_command("curl_test", cast(Any, "https://google.com"))
 
 
 def test_mount_command_forma_correta_de_passar_parametro():
@@ -120,6 +125,7 @@ def test_mount_command_aceita_chaves_duplas_do_formato_do_docker():
 
 def test_placeholder_simples_continua_sendo_detectado():
     from core.validator import PLACEHOLDER
+
     assert PLACEHOLDER.search("ping -c 4 {host}")
     assert not PLACEHOLDER.search("docker stats --format 'table {{.Container}}'")
     assert not PLACEHOLDER.search("ping -c 4 8.8.8.8")

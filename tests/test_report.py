@@ -1,3 +1,5 @@
+from typing import Any, get_args
+
 import pytest
 from pydantic import ValidationError
 
@@ -5,7 +7,7 @@ from agents.report import SEVERITY_LABELS, DiagnosisReport, render_report
 
 
 def report(**overrides) -> DiagnosisReport:
-    campos = {
+    campos: dict[str, Any] = {
         "interpretacao": "O disco / está com 96% de uso.",
         "problema_detectado": True,
         "severidade": "alta",
@@ -37,7 +39,7 @@ def test_with_no_issues_of_high_severity_is_rejected():
 
 def test_field_missing_and_rejected():
     with pytest.raises(ValidationError):
-        DiagnosisReport(interpretacao="só isso")
+        DiagnosisReport.model_validate({"interpretacao": "só isso"})
 
 
 def test_interpretation_comes_before_the_decision():
@@ -60,15 +62,19 @@ def test_render_with_issue_shows_severity_and_recommendation():
 
 
 def test_render_without_issues_omits_the_recommendation():
-    texto = render_report(report(
-        problema_detectado=False, severidade="nenhuma",
-        recomendacao="Nenhuma ação necessária.", proximo_passo="Nenhum.",
-    ))
+    texto = render_report(
+        report(
+            problema_detectado=False,
+            severidade="nenhuma",
+            recomendacao="Nenhuma ação necessária.",
+            proximo_passo="Nenhum.",
+        )
+    )
 
     assert texto.startswith("[OK] ")
     assert "Recomendação" not in texto
 
 
 def test_every_severity_has_a_label():
-    severidades = DiagnosisReport.model_fields["severidade"].annotation.__args__
+    severidades = get_args(DiagnosisReport.model_fields["severidade"].annotation)
     assert set(severidades) == set(SEVERITY_LABELS)

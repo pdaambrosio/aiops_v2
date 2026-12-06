@@ -1,13 +1,13 @@
 import sys
-from agents import AgentGraph
 
+from agents import AgentGraph, DiagnosticResult
 from config import show_configs, validate_config
 from utils import get_logger
 
 logger = get_logger("aiops_v2")
 
 
-def _print_result(result) -> None:
+def _print_result(result: DiagnosticResult) -> None:
     print()
     for index, step in enumerate(result.history, 1):
         command = step.get("comando") or step["tool"]
@@ -48,9 +48,10 @@ def main() -> int:
         try:
             result = agent.diagnose(question)
             _print_result(result)
-        except Exception as e: # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
             logger.exception("Erro ao diagnosticar")
             print(f"\nErro inesperado: {e}\n")
+
 
 if __name__ == "__main__":
     sys.exit(main())
