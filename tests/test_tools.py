@@ -20,14 +20,14 @@ from core.validator import ValidationError
 # ---------- _format_to_llm ----------
 
 
-def test_format_to_llm_sem_alertas():
+def test_format_to_llm_without_alerts():
     summary = {"comando": "free -h", "text": "Mem: 3.9Gi", "alerts": []}
     saida = _format_to_llm(summary)
     assert saida == "$ free -h\nMem: 3.9Gi"
     assert "alertas detectados" not in saida
 
 
-def test_format_to_llm_com_alertas():
+def test_format_to_llm_with_alerts():
     summary = {
         "comando": "systemctl status nginx",
         "text": "Active: failed",
@@ -38,7 +38,7 @@ def test_format_to_llm_com_alertas():
     assert "[alertas detectados: dead, comando_falhou]" in saida
 
 
-def test_format_to_llm_texto_vazio_usa_placeholder():
+def test_format_to_llm_empty_text_uses_placeholder():
     summary = {"comando": "uptime", "text": "", "alerts": []}
     saida = _format_to_llm(summary)
     assert "(sem saída)" in saida
@@ -47,25 +47,25 @@ def test_format_to_llm_texto_vazio_usa_placeholder():
 # ---------- _create_tool: schema dinâmico ----------
 
 
-def test_create_tool_sem_parametro_tem_schema_vazio():
+def test_create_tool_without_parameter_has_empty_schema():
     tool = _create_tool("memoria_livre", ALLOWED_COMMANDS["memoria_livre"])
     assert tool.name == "memoria_livre"
     assert tool.args == {}
 
 
-def test_create_tool_com_parametro_gera_campo_no_schema():
+def test_create_tool_with_parameter_adds_schema_field():
     tool = _create_tool("docker_logs", ALLOWED_COMMANDS["docker_logs"])
     assert tool.name == "docker_logs"
     assert "container" in tool.args
     assert tool.args["container"]["type"] == "string"
 
 
-def test_create_tool_description_inclui_categoria():
+def test_create_tool_description_includes_category():
     tool = _create_tool("ping", ALLOWED_COMMANDS["ping"])
     assert "categoria: rede" in tool.description
 
 
-def test_create_tool_description_do_parametro_referencia_descricao_comando():
+def test_create_tool_parameter_description_references_command_description():
     """A description do campo do schema deve citar a descrição do comando --
     é essa string que ajuda o LLM a saber o que extrair para o parâmetro."""
     tool = _create_tool("curl_test", ALLOWED_COMMANDS["curl_test"])
@@ -77,18 +77,18 @@ def test_create_tool_description_do_parametro_referencia_descricao_comando():
 # ---------- build_tools ----------
 
 
-def test_build_tools_gera_uma_tool_por_comando():
+def test_build_tools_creates_one_tool_per_command():
     tools = build_tools()
     assert len(tools) == len(ALLOWED_COMMANDS)
 
 
-def test_build_tools_nomes_batem_com_allowed_commands():
+def test_build_tools_names_match_allowed_commands():
     tools = build_tools()
     nomes_gerados = {t.name for t in tools}
     assert nomes_gerados == set(ALLOWED_COMMANDS.keys())
 
 
-def test_build_tools_todos_nomes_sao_unicos():
+def test_build_tools_all_names_are_unique():
     tools = build_tools()
     nomes = [t.name for t in tools]
     assert len(nomes) == len(set(nomes))
@@ -97,7 +97,7 @@ def test_build_tools_todos_nomes_sao_unicos():
 # ---------- execute_tool_command (com execute mockado) ----------
 
 
-def test_execute_tool_command_sem_parametro(monkeypatch):
+def test_execute_tool_command_without_parameter(monkeypatch):
     def fake_execute(command, timeout=None):
         assert command == "free -h"
         assert timeout == 5  # timeout declarado em commands.py para memoria_livre
@@ -112,7 +112,7 @@ def test_execute_tool_command_sem_parametro(monkeypatch):
     assert result["alerts"] == []
 
 
-def test_execute_tool_command_com_parametro(monkeypatch):
+def test_execute_tool_command_with_parameter(monkeypatch):
     def fake_execute(command, timeout=None):
         assert command == "docker logs --tail=50 nginx"
         return {
@@ -130,7 +130,7 @@ def test_execute_tool_command_com_parametro(monkeypatch):
     assert result["tool"] == "docker_logs"
 
 
-def test_execute_tool_command_parametro_perigoso_e_bloqueado_antes_de_executar(monkeypatch):
+def test_execute_tool_command_blocks_dangerous_parameter_before_running(monkeypatch):
     """
     Garante que a sanitização do validator.py roda ANTES do execute --
     ou seja, um parâmetro malicioso nunca deve chegar a chamar `execute`.
@@ -150,7 +150,7 @@ def test_execute_tool_command_parametro_perigoso_e_bloqueado_antes_de_executar(m
     assert chamou_execute is False
 
 
-def test_execute_tool_command_propaga_alertas_do_summarize(monkeypatch):
+def test_execute_tool_command_propagates_summarize_alerts(monkeypatch):
     def fake_execute(command, timeout=None):
         return {
             "success": False,
@@ -170,7 +170,7 @@ def test_execute_tool_command_propaga_alertas_do_summarize(monkeypatch):
 # ---------- tool.invoke() de ponta a ponta (com execute mockado) ----------
 
 
-def test_tool_invoke_sem_parametro_chama_func_correta(monkeypatch):
+def test_tool_invoke_without_parameter_calls_the_right_func(monkeypatch):
     def fake_execute(command, timeout=None):
         return {
             "success": True,
@@ -188,7 +188,7 @@ def test_tool_invoke_sem_parametro_chama_func_correta(monkeypatch):
     assert "1 container ativo" in saida
 
 
-def test_tool_invoke_com_parametro_chama_func_correta(monkeypatch):
+def test_tool_invoke_with_parameter_calls_the_right_func(monkeypatch):
     def fake_execute(command, timeout=None):
         return {"success": True, "returncode": 0, "stdout": "PONG", "stderr": "", "error": None}
 

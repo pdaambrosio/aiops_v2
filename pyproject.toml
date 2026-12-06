@@ -10,7 +10,6 @@ dependencies = [
     "langchain-ollama>=1.1.0",
     "langgraph>=1.2.10",
     "pydantic>=2.13.4",
-    "pytest>=9.1.1",
     "requests>=2.34.2",
 ]
 
@@ -23,6 +22,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["e2e: uses the real model and runs real commands"]
 addopts = "-q"
 
 [tool.coverage.run]
@@ -37,7 +37,7 @@ exclude_also = ['if __name__ == "__main__":']
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["agents", "config", "core", "rag", "utils", "main.py", "tests"]
+files = ["agents", "config", "core", "rag", "utils", "evals", "main.py", "tests"]
 
 [[tool.mypy.overrides]]
 module = "tests.*"

@@ -20,7 +20,7 @@ def step(tool="memoria_livre", comando="free -h", alertas=None):
     }
 
 
-def test_imprime_um_passo_por_tool_executada(capsys):
+def test_prints_one_step_per_executed_tool(capsys):
     result = DiagnosticResult(
         question="q",
         history=[step("top_cpu", "ps aux --sort=-%cpu | head -11"), step()],
@@ -35,7 +35,7 @@ def test_imprime_um_passo_por_tool_executada(capsys):
     assert "Resposta consolidada." in saida
 
 
-def test_imprime_alertas_do_passo(capsys):
+def test_prints_step_alerts(capsys):
     result = DiagnosticResult(
         question="q",
         history=[step("status_nginx", "systemctl status nginx", ["comando_falhou", "dead"])],
@@ -46,12 +46,12 @@ def test_imprime_alertas_do_passo(capsys):
     assert "ALERTAS: comando_falhou, dead" in capsys.readouterr().out
 
 
-def test_passo_sem_alertas_nao_imprime_linha_de_alerta(capsys):
+def test_step_without_alerts_prints_no_alert_line(capsys):
     main._print_result(DiagnosticResult(question="q", history=[step()], final_answer="fim"))
     assert "ALERTAS" not in capsys.readouterr().out
 
 
-def test_imprime_error_quando_a_validacao_bloqueia(capsys):
+def test_prints_error_when_validation_blocks(capsys):
     """Antes lia `llm.success`, atributo que DiagnosticResult não tem --
     imprimir um resultado com erro levantava AttributeError."""
     result = DiagnosticResult(
@@ -66,7 +66,7 @@ def test_imprime_error_quando_a_validacao_bloqueia(capsys):
     assert "ERROR: ping: caracteres não permitidos" in saida
 
 
-def test_history_vazio_sem_erro_imprime_so_a_resposta(capsys):
+def test_empty_history_without_error_prints_only_the_answer(capsys):
     main._print_result(DiagnosticResult(question="q", history=[], final_answer="Tente reformular"))
 
     saida = capsys.readouterr().out
