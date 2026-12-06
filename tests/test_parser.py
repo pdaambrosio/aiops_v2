@@ -1,4 +1,4 @@
-from core.parser import detect_alerts
+from core.parser import detect_alerts, detect_threshold_alerts, summarize_result
 
 
 def test_detecta_palavra_simple():
@@ -66,7 +66,6 @@ def test_detecta_critical_quando_e_palavra_isolada():
 # ==========================================================================
 # Testes de summarize_result
 # ==========================================================================
-from core.parser import summarize_result
 
 
 def test_summarize_prioridade_error_sobre_stdout():
@@ -125,7 +124,10 @@ def test_summarize_success_normalizado_como_bool():
 
 
 def test_summarize_comando_falhou_adiciona_alerta_sintetico():
-    """Quando success=False, 'comando_falhou' deve ser o primeiro alerta, mesmo sem keyword no texto."""
+    """Quando success=False, 'comando_falhou' deve ser o primeiro alerta.
+
+    Vale mesmo quando não há keyword no texto.
+    """
     result = {"success": False, "stdout": "", "stderr": "", "error": "boom"}
     summary = summarize_result(result)
     assert summary["alerts"][0] == "comando_falhou"
@@ -171,8 +173,6 @@ def test_summarize_sem_duplicar_comando_falhou():
 def test_error_nao_dispara_tambem_erro():
     assert detect_alerts("Connection error occurred") == ["error"]
 
-
-from core.parser import detect_threshold_alerts
 
 DF = "Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 50G {used}G {avail}G {pct}% /"
 

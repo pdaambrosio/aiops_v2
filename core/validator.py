@@ -56,7 +56,8 @@ def validate_parameters(parameter: str) -> str:
     ]
     if validade_dangerous_characters:
         raise ValidationError(
-            f"Parâmetro '{parameter}' contém caracteres não permitidos: {validade_dangerous_characters}"
+            f"Parâmetro '{parameter}' contém caracteres não permitidos: "
+            f"{validade_dangerous_characters}"
         )
 
     return shlex.quote(parameter)

@@ -30,7 +30,9 @@ ALLOWED_COMMANDS = {
         "timeout": 10,
     },
     "docker_stats": {
-        "comando": "docker stats --no-stream --format 'table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}'",
+        "comando": (
+            "docker stats --no-stream --format 'table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}'"
+        ),
         "descricao": "Mostra consumo de recursos dos containers",
         "categoria": "docker",
         "seguranca": "media",
