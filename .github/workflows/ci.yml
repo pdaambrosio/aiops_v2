@@ -32,7 +32,7 @@ jobs:
         run: uv run ruff format --check .
 
       - name: Mypy - check types
-        run: uv run mypy src tests
+        run: uv run mypy
 
       - name: Pytest - unit tests and coverage
         run: uv run pytest --cov --cov-report=term-missing
