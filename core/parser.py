@@ -35,7 +35,7 @@ ALERT_WORDS = [
 ]
 
 
-def detect_alerts(text: str) -> list[str]:
+def detect_alerts(text: str | None) -> list[str]:
     """Detect alerts in text"""
     if not text:
         return []

@@ -45,7 +45,7 @@ def validate_tool_name(name: str) -> dict[str, Any]:
     return command_config
 
 
-def validate_parameters(parameter: str | None) -> str:
+def validate_parameters(parameter: object) -> str:
     """Validates a parameters"""
     if parameter is None or str(parameter).strip() == "":
         raise ValidationError("Parâmetro obrigatório está vazio.")

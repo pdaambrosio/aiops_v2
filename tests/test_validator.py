@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 import pytest
 
 from core.validator import (
@@ -106,7 +108,7 @@ def test_mount_command_parametro_com_injecao_e_bloqueado():
 
 def test_mount_command_string_no_lugar_de_dict_falha():
     with pytest.raises(AttributeError):
-        mount_command("curl_test", "https://google.com")
+        mount_command("curl_test", cast(Any, "https://google.com"))
 
 
 def test_mount_command_forma_correta_de_passar_parametro():

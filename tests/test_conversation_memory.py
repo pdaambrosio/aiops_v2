@@ -214,7 +214,8 @@ def test_relatorio_vazio_e_tentado_de_novo(build_graph):
 
 def _prompt_do_finalize(fake_llm) -> str:
     report_llm = fake_llm.with_structured_output(DiagnosisReport)
-    return report_llm.invoke.call_args.args[0][1].content
+    content: str = report_llm.invoke.call_args.args[0][1].content
+    return content
 
 
 @pytest.fixture
@@ -234,10 +235,12 @@ def saida_com_alerta(monkeypatch):
 @pytest.fixture
 def consultas(monkeypatch):
     feitas = []
-    monkeypatch.setattr(
-        "agents.graph.search_playbook",
-        lambda query: feitas.append(query) or "PLAYBOOK FAKE: rode df -h.",
-    )
+
+    def search_playbook_registrando(query):
+        feitas.append(query)
+        return "PLAYBOOK FAKE: rode df -h."
+
+    monkeypatch.setattr("agents.graph.search_playbook", search_playbook_registrando)
     return feitas
 
 

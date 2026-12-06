@@ -1,5 +1,6 @@
 import pytest
 
+from config import PLAYBOOK_MAX_DISTANCE
 from rag import playbooks
 
 
@@ -27,17 +28,18 @@ def colecao(monkeypatch):
 
 
 def test_playbook_dentro_do_limiar_e_devolvido_e_logado_pelo_nome(colecao, caplog):
-    colecao(playbooks.PLAYBOOK_MAX_DISTANCE - 0.1)
+    colecao(PLAYBOOK_MAX_DISTANCE - 0.1)
 
     with caplog.at_level("INFO"):
         texto = playbooks.search_playbook("disco cheio")
 
+    assert texto is not None
     assert texto.startswith("# Disco cheio")
     assert "candidato disco_cheio" in caplog.text
 
 
 def test_playbook_longe_demais_nao_e_devolvido_mas_aparece_no_log(colecao, caplog):
-    colecao(playbooks.PLAYBOOK_MAX_DISTANCE + 0.1)
+    colecao(PLAYBOOK_MAX_DISTANCE + 0.1)
 
     with caplog.at_level("INFO"):
         texto = playbooks.search_playbook("pergunta sem relação")

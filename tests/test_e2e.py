@@ -39,7 +39,12 @@ def agent_reject_all():
 
 def test_confirm_approve_tool(agent_confirm_all):
     received_payload = []
-    agent_confirm_all.confirm_callback = lambda payload: received_payload.append(payload) or "s"
+
+    def confirm_and_record(payload):
+        received_payload.append(payload)
+        return "s"
+
+    agent_confirm_all.confirm_callback = confirm_and_record
 
     result = agent_confirm_all.diagnose("verifique se o ip 8.8.8.8 está respondendo")
 
