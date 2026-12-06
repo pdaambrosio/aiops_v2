@@ -19,7 +19,7 @@ class DiagnosticResult:
 
     question: str
     tool: str | None = None
-    parameter: dict = field(default_factory=dict)
+    parameter: dict[str, Any] = field(default_factory=dict)
     command: str | None = None
     output: str | None = None
     alerts: list[str] = field(default_factory=list)
@@ -30,7 +30,7 @@ class DiagnosticResult:
 class DiagnosticAgent:
     """Agent class for diagnostics"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.llm = get_llm()
         self.tools = build_tools()
         self.llm_with_tools = self.llm.bind_tools(self.tools)
@@ -42,15 +42,14 @@ class DiagnosticAgent:
         response = self.llm_with_tools.invoke(message)
         return response.tool_calls or []
 
-    def _analyze(
-        self, question: str, tool: str, observation: str
-    ) -> str | list[str | dict[Any, Any]]:
+    def _analyze(self, question: str, tool: str, observation: str) -> str:
         """LLM analyze tool command"""
         message = [
             SystemMessage(content=SYSTEM_ANALYSIS),
             HumanMessage(content=setup_human_analysis(question, tool, observation)),
         ]
-        return self.llm.invoke(message).content
+        content = self.llm.invoke(message).content
+        return content if isinstance(content, str) else str(content)
 
     def diagnose(self, question: str) -> DiagnosticResult:
         """LLM diagnose tool command"""

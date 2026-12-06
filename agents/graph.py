@@ -6,9 +6,11 @@ from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
@@ -50,17 +52,17 @@ class AgentState(TypedDict, total=False):
 
     question: str
     iteration: int
-    conversation: list[dict]
+    conversation: list[dict[str, Any]]
     playbook: str | None
     # history (accumulates across iterations)
-    history: Annotated[list[dict], operator.add]
+    history: Annotated[list[dict[str, Any]], operator.add]
     executed: Annotated[list[str], operator.add]
     errors: Annotated[list[str], operator.add]
     analyses: Annotated[list[str], operator.add]  # one per iteration, not per tool
     # fan-out of the current iteration (overwritten each round)
-    tools_pending: list[dict]
-    checked: list[dict]
-    summary: list[dict]
+    tools_pending: list[dict[str, Any]]
+    checked: list[dict[str, Any]]
+    summary: list[dict[str, Any]]
     # control
     should_proceed: bool
     final_answer: str
@@ -72,7 +74,7 @@ class DiagnosticResult:
     """Structured output node diagnostic result"""
 
     question: str
-    history: list[dict] = field(default_factory=list)
+    history: list[dict[str, Any]] = field(default_factory=list)
     analyses: list[str] = field(default_factory=list)
     iteration: int = 0
     final_answer: str = ""
@@ -89,14 +91,14 @@ class AgentGraph:
         max_llm_retries: int = MAX_LLM_RETRIES,
         max_parallel: int = MAX_PARALLEL_COMMANDS,
         max_conversation_turns: int = MAX_CONVERSATION_TURNS,
-        confirm_callback: Callable[[list[dict]], str] | None = None,
+        confirm_callback: Callable[[list[dict[str, Any]]], str] | None = None,
     ) -> None:
         self.max_iterations = max_iterations
         self.max_llm_retries = max_llm_retries
         self.max_parallel = max_parallel
         self.max_conversation_turns = max_conversation_turns
         self.confirm_callback = confirm_callback or self._default_confirm_callback
-        self.conversation: list[dict] = []
+        self.conversation: list[dict[str, Any]] = []
         self.llm = get_llm()
         self.llm_decision = get_llm(LLM_TOOL_TEMPERATURE)
         self.tools = build_tools()
@@ -107,13 +109,13 @@ class AgentGraph:
         self.graph = self._build_graph()
 
     @staticmethod
-    def _default_confirm_callback(pending: list[dict]) -> str:
+    def _default_confirm_callback(pending: list[dict[str, Any]]) -> str:
         print("\nComandos que exigem confirmação antes de executar:")
         for c in pending:
             print(f"  - {c['name']} (seguranca={c['seguranca']}): $ {c['comando']}")
         return input("Confirma a execução? [s/n] ").strip().lower()
 
-    def _invoke_with_retry(self, runnable: Any, message: list, label: str) -> Any | None:
+    def _invoke_with_retry(self, runnable: Any, message: list[Any], label: str) -> Any | None:
         """Invoke the LLM retrying on transient backend failures"""
         for attempt in range(1, self.max_llm_retries + 1):
             try:
@@ -136,7 +138,7 @@ class AgentGraph:
         return None
 
     # nodes
-    def _n_decide_tool(self, state: AgentState) -> dict:
+    def _n_decide_tool(self, state: AgentState) -> dict[str, Any]:
         """LLM choice the next tools (fan-out)"""
         executed = state.get("executed", [])
         message = [
@@ -153,7 +155,7 @@ class AgentGraph:
             return {"tools_pending": [], "errors": ["O modelo de linguagem não respondeu."]}
 
         tool_calls = response.tool_calls or []
-        pending: list[dict] = []
+        pending: list[dict[str, Any]] = []
         seen = set(executed)
 
         for tool in tool_calls:
@@ -171,9 +173,9 @@ class AgentGraph:
 
         return {"tools_pending": pending, "iteration": state.get("iteration", 0) + 1}
 
-    def _n_validate(self, state: AgentState) -> dict:
+    def _n_validate(self, state: AgentState) -> dict[str, Any]:
         """security validation"""
-        checked: list[dict] = []
+        checked: list[dict[str, Any]] = []
         errors: list[str] = []
 
         for p in state.get("tools_pending", []):
@@ -195,7 +197,7 @@ class AgentGraph:
             )
         return {"checked": checked, "errors": errors}
 
-    def _n_confirm(self, state: AgentState) -> dict:
+    def _n_confirm(self, state: AgentState) -> dict[str, Any]:
         """human-in-the-loop: 'alta' needs confirmation"""
         checked = state.get("checked", [])
         auto = [c for c in checked if c["seguranca"] != "alta"]
@@ -222,7 +224,7 @@ class AgentGraph:
             "errors": [f"{c['name']}: execução não confirmada pelo usuário." for c in pending],
         }
 
-    def _execute_one(self, check: dict) -> dict:
+    def _execute_one(self, check: dict[str, Any]) -> dict[str, Any]:
         """Run a single validated command and summarize its output."""
         name, command = check["name"], check["comando"]
         cfg = ALLOWED_COMMANDS[name]
@@ -232,7 +234,7 @@ class AgentGraph:
         summary["tool"] = name
         return summary
 
-    def _n_execute(self, state: AgentState) -> dict:
+    def _n_execute(self, state: AgentState) -> dict[str, Any]:
         """execute validated commands and summarize the outputs"""
         checked = state.get("checked", [])
         if not checked:
@@ -247,7 +249,7 @@ class AgentGraph:
             summarized = list(pool.map(self._execute_one, checked))
         return {"summary": summarized}
 
-    def _n_analyze(self, state: AgentState) -> dict:
+    def _n_analyze(self, state: AgentState) -> dict[str, Any]:
         """the agent interprets the outputs of this round and logs the steps"""
         summaries = state.get("summary", [])
         if not summaries:
@@ -282,7 +284,7 @@ class AgentGraph:
 
         return {"history": steps, "executed": names, "analyses": [response.content]}
 
-    def _n_decide_next(self, state: AgentState) -> dict:
+    def _n_decide_next(self, state: AgentState) -> dict[str, Any]:
         """agent decide if need run another command"""
         if state.get("iteration", 0) >= self.max_iterations:
             logger.info("decide_next: limite de iterações atingido")
@@ -307,7 +309,7 @@ class AgentGraph:
         logger.info(f"decide_next: {decision.needs_more} ({decision.reason})")
         return {"should_proceed": bool(decision.needs_more)}
 
-    def _n_retrieve_playbook(self, state: AgentState) -> dict:
+    def _n_retrieve_playbook(self, state: AgentState) -> dict[str, Any]:
         """rag: search a playbook when the investigation found alerts"""
         alerts = [a for step in state.get("history", []) for a in (step.get("alertas") or [])]
         if not alerts:
@@ -326,7 +328,7 @@ class AgentGraph:
             logger.info("retrieve_playbook: playbook candidato injetado no prompt do finalize")
         return {"playbook": playbook} if playbook else {}
 
-    def _n_finalize(self, state: AgentState) -> dict:
+    def _n_finalize(self, state: AgentState) -> dict[str, Any]:
         """merge the history into the final response"""
         history = state.get("history", [])
         errors = state.get("errors", [])
@@ -391,7 +393,7 @@ class AgentGraph:
         return "finalize"
 
     # build graph
-    def _build_graph(self):
+    def _build_graph(self) -> CompiledStateGraph[AgentState, None, AgentState, AgentState]:
         b_graph = StateGraph(AgentState)
         b_graph.add_node("decide_tool", self._n_decide_tool)
         b_graph.add_node("validate", self._n_validate)
@@ -426,7 +428,7 @@ class AgentGraph:
         return b_graph.compile(checkpointer=self.checkpointer)
 
     def diagnose(self, question: str) -> DiagnosticResult:
-        initial_state: dict[str, Any] = {
+        initial_state: AgentState = {
             "question": question,
             "iteration": 0,
             "conversation": self.conversation[-self.max_conversation_turns :],
@@ -436,7 +438,7 @@ class AgentGraph:
             "analyses": [],
         }
 
-        config = {
+        config: RunnableConfig = {
             "configurable": {"thread_id": str(uuid4())},
             "recursion_limit": self.max_iterations * 7 + 5,
         }

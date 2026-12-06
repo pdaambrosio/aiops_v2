@@ -1,3 +1,6 @@
+from collections.abc import Sequence
+from typing import Any
+
 """Diagnostic prompts"""
 
 SYSTEM_CHOICE = """
@@ -104,7 +107,7 @@ def setup_human_analysis(question: str, tool: str, observation: str) -> str:
 
 
 def mount_human_choice(
-    question: str, executed: list[str], conversation: list[dict] | tuple = ()
+    question: str, executed: list[str], conversation: Sequence[dict[str, Any]] = ()
 ) -> str:
     """Message of node decide_tool with history"""
     if not executed and not conversation:
@@ -144,7 +147,7 @@ def mount_human_analysis(question: str, observations: list[str]) -> str:
 
 
 def mount_next_human_choice(
-    question: str, history: list[dict], analyses: list[str] | tuple = ()
+    question: str, history: list[dict[str, Any]], analyses: Sequence[str] = ()
 ) -> str:
     """Message of node next_decide with history"""
     lines = [f"Pergunta original: {question}", "", "Investigação até agora:"]
@@ -162,9 +165,9 @@ def mount_next_human_choice(
 
 def mount_end_human_choice(
     question: str,
-    history: list[dict],
-    analyses: list[str] | tuple = (),
-    conversation: list[dict] | tuple = (),
+    history: list[dict[str, Any]],
+    analyses: Sequence[str] = (),
+    conversation: Sequence[dict[str, Any]] = (),
     playbook: str | None = None,
 ) -> str:
     """Message of node end_decide with history"""
