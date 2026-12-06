@@ -1,0 +1,42 @@
+name: develop → main
+
+on:
+  push:
+    branches:
+      - develop
+
+concurrency:
+  group: develop-to-main
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release-pr:
+    name: PR develop → main
+    needs: ci
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Creat or update PR develop → main
+        run: |
+          PR=$(gh pr list --head develop --base main --state open \
+                 --json number --jq '.[0].number')
+
+          if [ -z "$PR" ]; then
+            gh pr create \
+              --base main \
+              --head develop \
+              --title "Release: develop → main" \
+              --body "PR automático. CI passou em develop (\`${GITHUB_SHA::7}\`). **Aguardando aprovação para ir para main.**"
+          else
+            gh pr comment "$PR" \
+              --body "develop foi atualizada (\`${GITHUB_SHA::7}\`) e o CI passou. Revise as mudanças novas antes de aprovar."
+          fi
