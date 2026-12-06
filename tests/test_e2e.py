@@ -4,6 +4,8 @@ import requests
 from agents.graph import AgentGraph
 from config import ALLOWED_COMMANDS, OLLAMA_BASE_URL, OLLAMA_MODEL
 
+pytestmark = pytest.mark.e2e
+
 
 def _reason_to_skip() -> str | None:
     try:
