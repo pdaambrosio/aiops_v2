@@ -80,6 +80,12 @@ class DiagnosticResult:
     final_answer: str = ""
     report: DiagnosisReport | None = None
     error: str | None = None
+    thread_id: str | None = None
+    pending: list[dict[str, Any]] = field(default_factory=list)
+
+    def conversation_turn(self) -> dict[str, Any]:
+        answer = self.report.interpretacao if self.report else self.final_answer
+        return {"pergunta": self.question, "resposta": answer}
 
 
 class AgentGraph:
@@ -453,42 +459,64 @@ class AgentGraph:
         b_graph.add_edge("finalize", END)
         return b_graph.compile(checkpointer=self.checkpointer)
 
-    def diagnose(self, question: str) -> DiagnosticResult:
+    def _config(self, thread_id: str) -> RunnableConfig:
+        return {
+            "configurable": {"thread_id": thread_id},
+            "recursion_limit": self.max_iterations * 7 + 5,
+        }
+
+    def start(
+        self, question: str, conversation: list[dict[str, Any]] | None = None
+    ) -> DiagnosticResult:
+        if conversation is None:
+            conversation = self.conversation
         initial_state: AgentState = {
             "question": question,
             "iteration": 0,
-            "conversation": self.conversation[-self.max_conversation_turns :],
+            "conversation": conversation[-self.max_conversation_turns :],
             "history": [],
             "executed": [],
             "errors": [],
             "analyses": [],
         }
+        thread_id = str(uuid4())
+        result = self.graph.invoke(initial_state, config=self._config(thread_id))
+        return self._to_result(thread_id, result)
 
-        config: RunnableConfig = {
-            "configurable": {"thread_id": str(uuid4())},
-            "recursion_limit": self.max_iterations * 7 + 5,
-        }
+    def resume(self, thread_id: str, answer: str) -> DiagnosticResult:
+        config = self._config(thread_id)
+        if not self.graph.get_state(config).next:
+            raise LookupError(f"Nenhum diagnóstico aguardando confirmação com id {thread_id}")
+        result = self.graph.invoke(Command(resume=answer), config=config)
+        return self._to_result(thread_id, result)
 
-        result = self.graph.invoke(initial_state, config=config)
-        while "__interrupt__" in result:
-            payload = result["__interrupt__"][0].value
-            answer = self.confirm_callback(payload)
-            result = self.graph.invoke(Command(resume=answer), config=config)
+    def _to_result(self, thread_id: str, result: dict[str, Any]) -> DiagnosticResult:
+        if "__interrupt__" in result:
+            return DiagnosticResult(
+                question=result["question"],
+                history=result.get("history", []),
+                iteration=result.get("iteration", 0),
+                thread_id=thread_id,
+                pending=result["__interrupt__"][0].value,
+            )
 
         errors = result.get("errors", [])
-        final_answer = result.get("final_answer", "")
-        report = result.get("report")
-
-        self.conversation.append(
-            {"pergunta": question, "resposta": report.interpretacao if report else final_answer}
-        )
-
         return DiagnosticResult(
-            question=question,
+            question=result["question"],
             history=result.get("history", []),
             analyses=result.get("analyses", []),
             iteration=result.get("iteration", 0),
-            final_answer=final_answer,
-            report=report,
+            final_answer=result.get("final_answer", ""),
+            report=result.get("report"),
             error="; ".join(errors) if errors else None,
+            thread_id=thread_id,
         )
+
+    def diagnose(self, question: str) -> DiagnosticResult:
+        result = self.start(question)
+        while result.pending and result.thread_id is not None:
+            answer = self.confirm_callback(result.pending)
+            result = self.resume(result.thread_id, answer)
+
+        self.conversation.append(result.conversation_turn())
+        return result
