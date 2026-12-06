@@ -19,7 +19,9 @@ def test_permission_denied_still_works():
 
 def test_percentual_100_still_works():
     """Caso que o \\b tradicional quebraria, mas o lookaround (?!\\w) resolve."""
-    assert "100% packet loss" in detect_alerts("2 packets transmitted, 0 received, 100% packet loss")
+    assert "100% packet loss" in detect_alerts(
+        "2 packets transmitted, 0 received, 100% packet loss"
+    )
 
 
 def test_no_alerta_em_texto_vazio_ou_none():
@@ -32,6 +34,7 @@ def test_nenhum_alerta_em_texto_normal():
 
 
 # ---------- Casos que ANTES eram falso positivo (o motivo da mudança) ----------
+
 
 def test_nao_detecta_critical_dentro_de_outra_palavra():
     """
@@ -58,6 +61,7 @@ def test_detecta_critical_quando_e_palavra_isolada():
     """Garante que não ficou 'cego demais' -- ainda detecta o caso real."""
     alerts = detect_alerts("Critical: disk usage at 95%")
     assert "critical" in alerts
+
 
 # ==========================================================================
 # Testes de summarize_result
@@ -138,10 +142,15 @@ def test_summarize_alert_source_combina_stdout_stderr_error():
     O texto exibido usa só um campo (por prioridade), mas a DETECÇÃO de alerta
     deve olhar stdout + stderr + error juntos.
     """
-    result = {"success": True, "stdout": "tudo certo", "stderr": "connection refused", "error": None}
+    result = {
+        "success": True,
+        "stdout": "tudo certo",
+        "stderr": "connection refused",
+        "error": None,
+    }
     summary = summarize_result(result)
-    assert summary["text"] == "tudo certo"        # texto exibido: só stdout
-    assert "refused" in summary["alerts"]           # alerta detectado via stderr
+    assert summary["text"] == "tudo certo"  # texto exibido: só stdout
+    assert "refused" in summary["alerts"]  # alerta detectado via stderr
 
 
 def test_summarize_alert_source_detecta_erro_de_execucao():
@@ -201,7 +210,9 @@ def test_a_linha_do_proprio_ps_e_ignorada():
 
 def test_load_acima_dos_nucleos_gera_alerta(monkeypatch):
     monkeypatch.setattr("core.parser.os.cpu_count", lambda: 4)
-    assert detect_threshold_alerts("up 3 days, load average: 6.10, 5.00, 4.20") == ["load_acima_dos_nucleos"]
+    assert detect_threshold_alerts("up 3 days, load average: 6.10, 5.00, 4.20") == [
+        "load_acima_dos_nucleos"
+    ]
 
 
 def test_load_abaixo_dos_nucleos_nao_gera_alerta(monkeypatch):
@@ -214,7 +225,12 @@ def test_threshold_texto_vazio():
 
 
 def test_summarize_result_inclui_alertas_numericos():
-    resumo = summarize_result({
-        "success": True, "stdout": DF.format(used=48, avail=2, pct=96), "stderr": "", "error": None,
-    })
+    resumo = summarize_result(
+        {
+            "success": True,
+            "stdout": DF.format(used=48, avail=2, pct=96),
+            "stderr": "",
+            "error": None,
+        }
+    )
     assert "disco_acima_de_90%" in resumo["alerts"]

@@ -104,9 +104,7 @@ def setup_human_analysis(question: str, tool: str, observation: str) -> str:
 
 
 def mount_human_choice(
-        question: str,
-        executed: list[str],
-        conversation: list[dict] | tuple = ()
+    question: str, executed: list[str], conversation: list[dict] | tuple = ()
 ) -> str:
     """Message of node decide_tool with history"""
     if not executed and not conversation:
@@ -163,11 +161,11 @@ def mount_next_human_choice(
 
 
 def mount_end_human_choice(
-        question: str,
-        history: list[dict],
-        analyses: list[str] | tuple = (),
-        conversation: list[dict] |tuple = (),
-        playbook: str | None = None
+    question: str,
+    history: list[dict],
+    analyses: list[str] | tuple = (),
+    conversation: list[dict] | tuple = (),
+    playbook: str | None = None,
 ) -> str:
     """Message of node end_decide with history"""
     lines = []
@@ -184,9 +182,7 @@ def mount_end_human_choice(
     for i, step in enumerate(history, start=1):
         alerts = ", ".join(step.get("alertas") or []) or "nenhum"
         lines.append(
-            f"{i}, $ {step.get('comando')}\n"
-            f"   saída: {step.get('saida')}\n"
-            f"   alertas: {alerts}"
+            f"{i}, $ {step.get('comando')}\n   saída: {step.get('saida')}\n   alertas: {alerts}"
         )
 
     if analyses:

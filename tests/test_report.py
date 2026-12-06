@@ -60,10 +60,14 @@ def test_render_with_issue_shows_severity_and_recommendation():
 
 
 def test_render_without_issues_omits_the_recommendation():
-    texto = render_report(report(
-        problema_detectado=False, severidade="nenhuma",
-        recomendacao="Nenhuma ação necessária.", proximo_passo="Nenhum.",
-    ))
+    texto = render_report(
+        report(
+            problema_detectado=False,
+            severidade="nenhuma",
+            recomendacao="Nenhuma ação necessária.",
+            proximo_passo="Nenhum.",
+        )
+    )
 
     assert texto.startswith("[OK] ")
     assert "Recomendação" not in texto

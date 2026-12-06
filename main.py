@@ -48,9 +48,10 @@ def main() -> int:
         try:
             result = agent.diagnose(question)
             _print_result(result)
-        except Exception as e: # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
             logger.exception("Erro ao diagnosticar")
             print(f"\nErro inesperado: {e}\n")
+
 
 if __name__ == "__main__":
     sys.exit(main())

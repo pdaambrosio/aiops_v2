@@ -7,11 +7,29 @@ from utils import get_logger
 logger = get_logger(__name__)
 
 DANGEROUS_CHARACTERS = [
-    ";", "&", "|", "`", "$", "(", ")", "<", ">",
-    "\n", "\r", "{", "}", "[", "]", "!", "\\", "'", '"',
+    ";",
+    "&",
+    "|",
+    "`",
+    "$",
+    "(",
+    ")",
+    "<",
+    ">",
+    "\n",
+    "\r",
+    "{",
+    "}",
+    "[",
+    "]",
+    "!",
+    "\\",
+    "'",
+    '"',
 ]
 
 PLACEHOLDER = re.compile(r"(?<!\{)\{[a-z_]+\}(?!\})")
+
 
 class ValidationError(Exception):
     """Exception raised when a validation error occurs"""
@@ -21,9 +39,7 @@ def validate_tool_name(name: str) -> dict:
     """Validates a tool name"""
     command_config = ALLOWED_COMMANDS.get(name)
     if command_config is None:
-        raise ValidationError(
-            f"Comando '{name}' não está na whitelist ALLOWED_COMMANDS"
-        )
+        raise ValidationError(f"Comando '{name}' não está na whitelist ALLOWED_COMMANDS")
 
     return command_config
 
@@ -35,7 +51,9 @@ def validate_parameters(parameter: str) -> str:
 
     parameter = str(parameter).strip()
 
-    validade_dangerous_characters = [caracter for caracter in DANGEROUS_CHARACTERS if caracter in parameter]
+    validade_dangerous_characters = [
+        caracter for caracter in DANGEROUS_CHARACTERS if caracter in parameter
+    ]
     if validade_dangerous_characters:
         raise ValidationError(
             f"Parâmetro '{parameter}' contém caracteres não permitidos: {validade_dangerous_characters}"
@@ -59,10 +77,7 @@ def mount_command(name: str, parameter: dict | None = None) -> str:
         command = template
 
     if PLACEHOLDER.search(command):
-        raise ValidationError(
-            f"Comando '{name}' ainda tem placeholder não preenchido: {command!r}"
-        )
+        raise ValidationError(f"Comando '{name}' ainda tem placeholder não preenchido: {command!r}")
 
     logger.debug(f"Comando montado para {name}: {command}")
     return command
-

@@ -6,9 +6,7 @@ from config import OLLAMA_BASE_URL, OLLAMA_EMBEDDINGS_MODEL
 
 class CompactEmbeddingFunctionDMR(EmbeddingFunction):
     def __init__(
-            self,
-            base_url: str =OLLAMA_BASE_URL,
-            model: str = OLLAMA_EMBEDDINGS_MODEL
+        self, base_url: str = OLLAMA_BASE_URL, model: str = OLLAMA_EMBEDDINGS_MODEL
     ) -> None:
         self.base_url = base_url
         self.model = model
@@ -16,10 +14,7 @@ class CompactEmbeddingFunctionDMR(EmbeddingFunction):
     def __call__(self, input: list[str]) -> list[list[float | int]]:
         response = requests.post(
             f"{self.base_url}/v1/embeddings",
-            json={
-                "model": self.model,
-                "input": input
-            },
+            json={"model": self.model, "input": input},
             timeout=30,
         )
 
@@ -35,7 +30,4 @@ class CompactEmbeddingFunctionDMR(EmbeddingFunction):
 
     @staticmethod
     def build_from_config(config: dict) -> "CompactEmbeddingFunctionDMR":
-        return CompactEmbeddingFunctionDMR(
-            base_url=config["base_url"],
-            model=config["model"]
-        )
+        return CompactEmbeddingFunctionDMR(base_url=config["base_url"], model=config["model"])

@@ -8,6 +8,7 @@ por pergunta (`AgentGraph.conversation`) chega ao prompt da pergunta
 seguinte, o `executed`/`history` são resetados a cada pergunta (não vazam
 entre perguntas), e a janela de conversa exposta ao LLM é limitada.
 """
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -18,6 +19,7 @@ from agents.report import DiagnosisReport
 
 class FakeToolMessage:
     """Simulates the LLM's response when it decides to call one or more tools"""
+
     content = ""
 
     def __init__(self, calls):
@@ -29,6 +31,7 @@ class FakeToolMessage:
 
 class FakePlainMessage:
     """Simulates a plain-text LLM response (analysis or final answer)"""
+
     def __init__(self, text):
         self.content = text
 
@@ -77,8 +80,11 @@ def no_subprocess(monkeypatch):
     monkeypatch.setattr(
         "agents.graph.execute",
         lambda command, timeout=None: {
-            "success": True, "returncode": 0,
-            "stdout": "saida fake", "stderr": "", "error": None,
+            "success": True,
+            "returncode": 0,
+            "stdout": "saida fake",
+            "stderr": "",
+            "error": None,
         },
     )
 
@@ -102,6 +108,7 @@ def build_graph(monkeypatch):
 
 # ---------- memória de conversa (Fase 4) ----------
 
+
 def test_segunda_pergunta_recebe_contexto_da_primeira(build_graph):
     graph, fake_llm = build_graph()
 
@@ -109,8 +116,7 @@ def test_segunda_pergunta_recebe_contexto_da_primeira(build_graph):
     graph.diagnose("e os processos, tem algo consumindo muito?")
 
     chamadas_decide_tool = [
-        c for c in fake_llm.invoke.call_args_list
-        if "escolher" in c.args[0][0].content
+        c for c in fake_llm.invoke.call_args_list if "escolher" in c.args[0][0].content
     ]
     prompt_humano = chamadas_decide_tool[-1].args[0][1].content
 
@@ -138,10 +144,11 @@ def test_janela_de_conversa_e_limitada(build_graph):
     graph.diagnose("pergunta numero 1")
     graph.diagnose("pergunta numero 2")
 
-    prompt_humano = [
-        c for c in fake_llm.invoke.call_args_list
-        if "escolher" in c.args[0][0].content
-    ][-1].args[0][1].content
+    prompt_humano = (
+        [c for c in fake_llm.invoke.call_args_list if "escolher" in c.args[0][0].content][-1]
+        .args[0][1]
+        .content
+    )
 
     assert "pergunta numero 1" in prompt_humano
     assert "pergunta numero 0" not in prompt_humano
@@ -174,7 +181,9 @@ def test_memoria_guarda_so_a_interpretacao(build_graph):
 
 def test_falha_no_relatorio_cai_no_texto_de_contingencia(build_graph):
     graph, fake_llm = build_graph()
-    fake_llm.with_structured_output(DiagnosisReport).invoke.side_effect = Exception("schema inválido")
+    fake_llm.with_structured_output(DiagnosisReport).invoke.side_effect = Exception(
+        "schema inválido"
+    )
 
     resultado = graph.diagnose("como está a memória?")
 
@@ -213,7 +222,10 @@ def saida_com_alerta(monkeypatch):
     monkeypatch.setattr(
         "agents.graph.execute",
         lambda command, timeout=None: {
-            "success": True, "returncode": 0, "stderr": "", "error": None,
+            "success": True,
+            "returncode": 0,
+            "stderr": "",
+            "error": None,
             "stdout": "Filesystem Size Used Avail Use% Mounted on\n/dev/sda1 50G 48G 2G 96% /",
         },
     )
@@ -244,7 +256,9 @@ def test_sem_alertas_o_rag_nao_e_consultado(build_graph, consultas):
     assert "runbook" not in _prompt_do_finalize(fake_llm).lower()
 
 
-def test_busca_do_playbook_inclui_os_alertas_da_investigacao(build_graph, saida_com_alerta, consultas):
+def test_busca_do_playbook_inclui_os_alertas_da_investigacao(
+    build_graph, saida_com_alerta, consultas
+):
     graph, _ = build_graph(calls=(("espaco_disco", None),))
     graph.diagnose("o disco está cheio?")
 
@@ -275,8 +289,11 @@ def test_relatorio_no_checkpoint_sem_aviso_de_tipo_nao_registrado(build_graph, c
     graph, _ = build_graph()
     serde = graph.checkpointer.serde
     relatorio = DiagnosisReport(
-        interpretacao="x", problema_detectado=False, severidade="nenhuma",
-        recomendacao="Nenhuma ação necessária.", proximo_passo="Nenhum.",
+        interpretacao="x",
+        problema_detectado=False,
+        severidade="nenhuma",
+        recomendacao="Nenhuma ação necessária.",
+        proximo_passo="Nenhum.",
     )
 
     with caplog.at_level("WARNING"):

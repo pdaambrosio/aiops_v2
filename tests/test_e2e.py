@@ -39,21 +39,16 @@ def agent_reject_all():
 
 def test_confirm_approve_tool(agent_confirm_all):
     received_payload = []
-    agent_confirm_all.confirm_callback = lambda payload: (
-            received_payload.append(payload) or "s"
-    )
+    agent_confirm_all.confirm_callback = lambda payload: received_payload.append(payload) or "s"
 
     result = agent_confirm_all.diagnose("verifique se o ip 8.8.8.8 está respondendo")
 
     executed_tool_approved = [
-        s["tool"] for s in result.history
-        if ALLOWED_COMMANDS[s["tool"]]["seguranca"] == "alta"
+        s["tool"] for s in result.history if ALLOWED_COMMANDS[s["tool"]]["seguranca"] == "alta"
     ]
 
     if executed_tool_approved:
-        assert received_payload, (
-            "rodou tool 'alta' sem nunca chamar o confirm_callback"
-        )
+        assert received_payload, "rodou tool 'alta' sem nunca chamar o confirm_callback"
 
         questioned_tool_names = {c["name"] for p in received_payload for c in p}
         assert set(executed_tool_approved) <= questioned_tool_names

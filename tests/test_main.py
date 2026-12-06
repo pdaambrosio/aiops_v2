@@ -6,6 +6,7 @@ Cobrem só a formatação da saída (`_print_result`) -- o REPL em si depende de
 As chaves lidas aqui são as mesmas que `AgentGraph._n_analyze` grava no
 history, então este módulo funciona como trava contra desalinhamento de nomes.
 """
+
 import main
 from agents.graph import DiagnosticResult
 

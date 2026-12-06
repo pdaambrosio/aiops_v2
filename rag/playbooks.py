@@ -16,28 +16,24 @@ logger = get_logger(__name__)
 
 
 def _load_playbook_files() -> dict[str, str]:
-    return {path.stem: path.read_text(encoding="utf-8") for path in sorted(PLAYBOOKS_DIR.glob("*.md"))}
+    return {
+        path.stem: path.read_text(encoding="utf-8") for path in sorted(PLAYBOOKS_DIR.glob("*.md"))
+    }
 
 
 @lru_cache(maxsize=1)
 def get_collection():
     client = chromadb.PersistentClient(path=str(CHROMA_DIR))
     collection = client.get_or_create_collection(
-        CHROMA_COLLECTION,
-        embedding_function=CompactEmbeddingFunctionDMR()
+        CHROMA_COLLECTION, embedding_function=CompactEmbeddingFunctionDMR()
     )
 
     if collection.count() == 0:
         playbooks = _load_playbook_files()
         if playbooks:
-            collection.add(
-                ids=list(playbooks.keys()),
-                documents=list(playbooks.values())
-            )
+            collection.add(ids=list(playbooks.keys()), documents=list(playbooks.values()))
 
-            logger.info(
-                f"playbooks: {len(playbooks)} runbook(s) indexado(s) em {CHROMA_DIR}"
-            )
+            logger.info(f"playbooks: {len(playbooks)} runbook(s) indexado(s) em {CHROMA_DIR}")
 
     return collection
 

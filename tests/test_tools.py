@@ -5,6 +5,7 @@ Mocka core.execute (que roda subprocess de verdade) para os testes não
 dependerem do sistema operacional local -- só validamos a lógica de
 formatação, geração de schema e encadeamento de chamadas.
 """
+
 import pytest
 
 from agents.tools import (
@@ -17,6 +18,7 @@ from config import ALLOWED_COMMANDS
 from core.validator import ValidationError
 
 # ---------- _format_to_llm ----------
+
 
 def test_format_to_llm_sem_alertas():
     summary = {"comando": "free -h", "text": "Mem: 3.9Gi", "alerts": []}
@@ -43,6 +45,7 @@ def test_format_to_llm_texto_vazio_usa_placeholder():
 
 
 # ---------- _create_tool: schema dinâmico ----------
+
 
 def test_create_tool_sem_parametro_tem_schema_vazio():
     tool = _create_tool("memoria_livre", ALLOWED_COMMANDS["memoria_livre"])
@@ -73,6 +76,7 @@ def test_create_tool_description_do_parametro_referencia_descricao_comando():
 
 # ---------- build_tools ----------
 
+
 def test_build_tools_gera_uma_tool_por_comando():
     tools = build_tools()
     assert len(tools) == len(ALLOWED_COMMANDS)
@@ -92,6 +96,7 @@ def test_build_tools_todos_nomes_sao_unicos():
 
 # ---------- execute_tool_command (com execute mockado) ----------
 
+
 def test_execute_tool_command_sem_parametro(monkeypatch):
     def fake_execute(command, timeout=None):
         assert command == "free -h"
@@ -110,7 +115,13 @@ def test_execute_tool_command_sem_parametro(monkeypatch):
 def test_execute_tool_command_com_parametro(monkeypatch):
     def fake_execute(command, timeout=None):
         assert command == "docker logs --tail=50 nginx"
-        return {"success": True, "returncode": 0, "stdout": "log1\nlog2", "stderr": "", "error": None}
+        return {
+            "success": True,
+            "returncode": 0,
+            "stdout": "log1\nlog2",
+            "stderr": "",
+            "error": None,
+        }
 
     monkeypatch.setattr("agents.tools.execute", fake_execute)
 
@@ -158,9 +169,16 @@ def test_execute_tool_command_propaga_alertas_do_summarize(monkeypatch):
 
 # ---------- tool.invoke() de ponta a ponta (com execute mockado) ----------
 
+
 def test_tool_invoke_sem_parametro_chama_func_correta(monkeypatch):
     def fake_execute(command, timeout=None):
-        return {"success": True, "returncode": 0, "stdout": "1 container ativo", "stderr": "", "error": None}
+        return {
+            "success": True,
+            "returncode": 0,
+            "stdout": "1 container ativo",
+            "stderr": "",
+            "error": None,
+        }
 
     monkeypatch.setattr("agents.tools.execute", fake_execute)
 

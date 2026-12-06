@@ -40,12 +40,14 @@ MAX_CONVERSATION_TURNS = 5
 
 class NextDecision(BaseModel):
     """Structured output node decide_next"""
+
     needs_more: bool = Field(description="Se é preciso rodar mais um comando.")
     reason: str = Field(description="Justificativa curta da decisão.")
 
 
 class AgentState(TypedDict, total=False):
     """Shared state between graph nodes"""
+
     question: str
     iteration: int
     conversation: list[dict]
@@ -54,7 +56,7 @@ class AgentState(TypedDict, total=False):
     history: Annotated[list[dict], operator.add]
     executed: Annotated[list[str], operator.add]
     errors: Annotated[list[str], operator.add]
-    analyses: Annotated[list[str], operator.add]   # one per iteration, not per tool
+    analyses: Annotated[list[str], operator.add]  # one per iteration, not per tool
     # fan-out of the current iteration (overwritten each round)
     tools_pending: list[dict]
     checked: list[dict]
@@ -68,6 +70,7 @@ class AgentState(TypedDict, total=False):
 @dataclass
 class DiagnosticResult:
     """Structured output node diagnostic result"""
+
     question: str
     history: list[dict] = field(default_factory=list)
     analyses: list[str] = field(default_factory=list)
@@ -79,13 +82,14 @@ class DiagnosticResult:
 
 class AgentGraph:
     """Diagnose agent graph"""
+
     def __init__(
         self,
         max_iterations: int = MAX_ITERATIONS,
         max_llm_retries: int = MAX_LLM_RETRIES,
         max_parallel: int = MAX_PARALLEL_COMMANDS,
         max_conversation_turns: int = MAX_CONVERSATION_TURNS,
-        confirm_callback: Callable[[list[dict]], str] | None = None
+        confirm_callback: Callable[[list[dict]], str] | None = None,
     ) -> None:
         self.max_iterations = max_iterations
         self.max_llm_retries = max_llm_retries
@@ -98,9 +102,7 @@ class AgentGraph:
         self.tools = build_tools()
         self.llm_with_tools = self.llm_decision.bind_tools(self.tools)
         self.checkpointer = MemorySaver(
-            serde=JsonPlusSerializer(
-                allowed_msgpack_modules=[("agents.report", "DiagnosisReport")]
-            )
+            serde=JsonPlusSerializer(allowed_msgpack_modules=[("agents.report", "DiagnosisReport")])
         )
         self.graph = self._build_graph()
 
@@ -118,8 +120,7 @@ class AgentGraph:
                 result = runnable.invoke(message, stream=False)
             except Exception as e:  # noqa: BLE001
                 logger.warning(
-                    f"{label}: falha do LLM "
-                    f"(tentativa {attempt}/{self.max_llm_retries}): {e}"
+                    f"{label}: falha do LLM (tentativa {attempt}/{self.max_llm_retries}): {e}"
                 )
                 continue
 
@@ -142,19 +143,14 @@ class AgentGraph:
             SystemMessage(content=SYSTEM_CHOICE),
             HumanMessage(
                 content=mount_human_choice(
-                    state["question"],
-                    executed,
-                    state.get("conversation", [])
+                    state["question"], executed, state.get("conversation", [])
                 )
-            )
+            ),
         ]
 
         response = self._invoke_with_retry(self.llm_with_tools, message, "decide_tool")
         if response is None:
-            return {
-                "tools_pending": [],
-                "errors": ["O modelo de linguagem não respondeu."]
-            }
+            return {"tools_pending": [], "errors": ["O modelo de linguagem não respondeu."]}
 
         tool_calls = response.tool_calls or []
         pending: list[dict] = []
@@ -173,10 +169,7 @@ class AgentGraph:
 
         logger.info(f"decide_tool: {len(pending)} tool(s) -> {[p['name'] for p in pending]}")
 
-        return {
-            "tools_pending": pending,
-            "iteration": state.get("iteration", 0) + 1
-        }
+        return {"tools_pending": pending, "iteration": state.get("iteration", 0) + 1}
 
     def _n_validate(self, state: AgentState) -> dict:
         """security validation"""
@@ -197,16 +190,14 @@ class AgentGraph:
                 errors.append(f"{name}: {e}")
                 continue
 
-            checked.append({
-                "name": name,
-                "comando": command,
-                "seguranca": ALLOWED_COMMANDS[name]["seguranca"]
-            })
+            checked.append(
+                {"name": name, "comando": command, "seguranca": ALLOWED_COMMANDS[name]["seguranca"]}
+            )
         return {"checked": checked, "errors": errors}
 
     def _n_confirm(self, state: AgentState) -> dict:
         """human-in-the-loop: 'alta' needs confirmation"""
-        checked =  state.get("checked", [])
+        checked = state.get("checked", [])
         auto = [c for c in checked if c["seguranca"] != "alta"]
         pending = [c for c in checked if c["seguranca"] == "alta"]
 
@@ -228,7 +219,7 @@ class AgentGraph:
         logger.info(f"confirm: usuário recusou {[c['name'] for c in pending]}")
         return {
             "checked": auto,
-            "errors": [f"{c["name"]}: execução não confirmada pelo usuário." for c in pending]
+            "errors": [f"{c['name']}: execução não confirmada pelo usuário." for c in pending],
         }
 
     def _execute_one(self, check: dict) -> dict:
@@ -279,14 +270,14 @@ class AgentGraph:
                 content=mount_human_analysis(
                     state["question"], [_format_to_llm(s) for s in summaries]
                 )
-            )
+            ),
         ]
         response = self._invoke_with_retry(self.llm, message, "analyze")
         if response is None:
             return {
                 "history": steps,
                 "executed": names,
-                "errors": ["Não foi possível analisar as saídas (falha no modelo)."]
+                "errors": ["Não foi possível analisar as saídas (falha no modelo)."],
             }
 
         return {"history": steps, "executed": names, "analyses": [response.content]}
@@ -300,15 +291,14 @@ class AgentGraph:
             SystemMessage(content=SYSTEM_DECIDE_NEXT),
             HumanMessage(
                 content=mount_next_human_choice(
-                    state["question"],
-                    state["history"],
-                    state.get("analyses", [])
+                    state["question"], state["history"], state.get("analyses", [])
                 )
-            )
+            ),
         ]
         decision = self._invoke_with_retry(
             self.llm_decision.with_structured_output(NextDecision, method="function_calling"),
-            message, "decide_next"
+            message,
+            "decide_next",
         )
         if decision is None:
             logger.warning("decide_next: sem decisão do modelo; finalizando.")
@@ -328,7 +318,7 @@ class AgentGraph:
 
         try:
             playbook = search_playbook(query)
-        except Exception as e: # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
             logger.warning(f"retrieve_playbook: busca falhou, seguindo sem o playbook: {e}")
             return {}
 
@@ -343,9 +333,7 @@ class AgentGraph:
 
         if not history:
             if errors:
-                return {
-                    "final_answer": f"Não consegui investigar: {'; '.join(errors)}"
-                }
+                return {"final_answer": f"Não consegui investigar: {'; '.join(errors)}"}
             return {
                 "final_answer": (
                     "Não consegui mapear sua pergunta para um comando de "
@@ -361,14 +349,15 @@ class AgentGraph:
                     history,
                     analyses,
                     state.get("conversation", []),
-                    state.get("playbook")
+                    state.get("playbook"),
                 )
-            )
+            ),
         ]
 
         report = self._invoke_with_retry(
             self.llm.with_structured_output(DiagnosisReport, method="function_calling"),
-            message, "finalize"
+            message,
+            "finalize",
         )
 
         if report is None:
@@ -383,10 +372,7 @@ class AgentGraph:
             response = render_report(report)
 
         if errors:
-            response = (
-                f"{response}\n\n"
-                f"[não foi possível executar: {'; '.join(errors)}]"
-            )
+            response = f"{response}\n\n[não foi possível executar: {'; '.join(errors)}]"
         return {"final_answer": response, "report": report}
 
     # conditionals
@@ -420,24 +406,20 @@ class AgentGraph:
         b_graph.add_conditional_edges(
             "decide_tool",
             self._route_after_decide_tool,
-            {"validate": "validate", "finalize": "finalize"}
+            {"validate": "validate", "finalize": "finalize"},
         )
         b_graph.add_conditional_edges(
-            "validate",
-            self._route_after_validate,
-            {"execute": "confirm", "finalize": "finalize"}
+            "validate", self._route_after_validate, {"execute": "confirm", "finalize": "finalize"}
         )
         b_graph.add_conditional_edges(
-            "confirm",
-            self._route_after_confirm,
-            {"execute": "execute", "finalize": "finalize"}
+            "confirm", self._route_after_confirm, {"execute": "execute", "finalize": "finalize"}
         )
         b_graph.add_edge("execute", "analyze")
         b_graph.add_edge("analyze", "decide_next")
         b_graph.add_conditional_edges(
             "decide_next",
             self._route_after_decide_next,
-            {"decide_tool": "decide_tool", "finalize": "retrieve_playbook"}
+            {"decide_tool": "decide_tool", "finalize": "retrieve_playbook"},
         )
         b_graph.add_edge("retrieve_playbook", "finalize")
         b_graph.add_edge("finalize", END)
@@ -447,16 +429,16 @@ class AgentGraph:
         initial_state: dict[str, Any] = {
             "question": question,
             "iteration": 0,
-            "conversation": self.conversation[-self.max_conversation_turns:],
+            "conversation": self.conversation[-self.max_conversation_turns :],
             "history": [],
             "executed": [],
             "errors": [],
-            "analyses": []
+            "analyses": [],
         }
 
         config = {
             "configurable": {"thread_id": str(uuid4())},
-            "recursion_limit": self.max_iterations * 7 + 5
+            "recursion_limit": self.max_iterations * 7 + 5,
         }
 
         result = self.graph.invoke(initial_state, config=config)
@@ -470,10 +452,7 @@ class AgentGraph:
         report = result.get("report")
 
         self.conversation.append(
-            {
-                "pergunta": question,
-                "resposta": report.interpretacao if report else final_answer
-            }
+            {"pergunta": question, "resposta": report.interpretacao if report else final_answer}
         )
 
         return DiagnosticResult(
@@ -483,5 +462,5 @@ class AgentGraph:
             iteration=result.get("iteration", 0),
             final_answer=final_answer,
             report=report,
-            error="; ".join(errors) if errors else None
+            error="; ".join(errors) if errors else None,
         )

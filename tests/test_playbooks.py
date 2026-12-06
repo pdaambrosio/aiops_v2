@@ -4,7 +4,6 @@ from rag import playbooks
 
 
 class FakeCollection:
-
     def __init__(self, distance):
         self.distance = distance
 
@@ -23,6 +22,7 @@ class FakeCollection:
 def colecao(monkeypatch):
     def _usar(distance):
         monkeypatch.setattr(playbooks, "get_collection", lambda: FakeCollection(distance))
+
     return _usar
 
 

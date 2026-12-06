@@ -7,6 +7,7 @@ subprocess de verdade. O que validamos aqui é a *lógica de decisão* do agente
 qual caminho ele toma quando o LLM não escolhe tool, quando escolhe uma tool
 fora da whitelist, quando a validação bloqueia, e o caminho feliz.
 """
+
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +19,7 @@ from config import ALLOWED_COMMANDS
 from core import ValidationError
 
 # ---------- fakes / fixtures ----------
+
 
 class FakeBoundLLM:
     """Simula o retorno de llm.bind_tools(tools)."""
@@ -95,6 +97,7 @@ def fake_execute(monkeypatch):
 
 # ---------- DiagnosticResult ----------
 
+
 def test_diagnostic_result_defaults():
     result = DiagnosticResult(question="e o disco?")
     assert result.question == "e o disco?"
@@ -120,6 +123,7 @@ def test_diagnostic_result_nao_compartilha_mutaveis_entre_instancias():
 
 # ---------- __init__ ----------
 
+
 def test_init_faz_bind_de_todas_as_tools_da_whitelist(make_agent):
     agente, fake = make_agent()
     assert {t.name for t in fake.bound_tools} == set(ALLOWED_COMMANDS.keys())
@@ -128,6 +132,7 @@ def test_init_faz_bind_de_todas_as_tools_da_whitelist(make_agent):
 
 
 # ---------- _select_tool ----------
+
 
 def test_select_tool_monta_system_choice_e_pergunta(make_agent):
     agente, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
@@ -156,6 +161,7 @@ def test_select_tool_usa_llm_com_tools_e_nao_o_llm_puro(make_agent):
 
 # ---------- _analyze ----------
 
+
 def test_analyze_monta_system_analysis_e_mensagem_humana(make_agent):
     agente, fake = make_agent(content="Memória saudável.")
 
@@ -170,6 +176,7 @@ def test_analyze_monta_system_analysis_e_mensagem_humana(make_agent):
 
 
 # ---------- diagnose: LLM não escolheu tool ----------
+
 
 def test_diagnose_sem_tool_calls_retorna_erro_e_nao_executa_nada(make_agent, fake_execute):
     calls = fake_execute()
@@ -188,6 +195,7 @@ def test_diagnose_sem_tool_calls_retorna_erro_e_nao_executa_nada(make_agent, fak
 
 # ---------- diagnose: tool fora da whitelist ----------
 
+
 def test_diagnose_tool_fora_da_whitelist_nao_executa_comando(make_agent, fake_execute):
     calls = fake_execute()
     agente, fake = make_agent(tool_calls=[{"name": "rm_rf_slash", "args": {}}])
@@ -203,6 +211,7 @@ def test_diagnose_tool_fora_da_whitelist_nao_executa_comando(make_agent, fake_ex
 
 
 # ---------- diagnose: validação bloqueou ----------
+
 
 def test_diagnose_validation_error_virou_erro_no_resultado(make_agent, fake_execute):
     fake_execute(raises=ValidationError("Parâmetro 'x; rm -rf /' contém caracteres não permitidos"))
@@ -230,6 +239,7 @@ def test_diagnose_nao_engole_excecao_inesperada(make_agent, fake_execute):
 
 # ---------- diagnose: caminho feliz ----------
 
+
 def test_diagnose_caminho_feliz_sem_parametro(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
     agente, fake = make_agent(
@@ -253,9 +263,7 @@ def test_diagnose_caminho_feliz_com_parametro(make_agent, fake_execute):
     calls = fake_execute(
         return_value=summary(comando="docker logs --tail=50 nginx", text="log1\nlog2")
     )
-    agente, _ = make_agent(
-        tool_calls=[{"name": "docker_logs", "args": {"container": "nginx"}}]
-    )
+    agente, _ = make_agent(tool_calls=[{"name": "docker_logs", "args": {"container": "nginx"}}])
 
     result = agente.diagnose("mostra os logs do nginx")
 

@@ -16,6 +16,7 @@ logger = get_logger(__name__)
 @dataclass
 class DiagnosticResult:
     """Complete diagnostic result"""
+
     question: str
     tool: str | None = None
     parameter: dict = field(default_factory=dict)
@@ -28,6 +29,7 @@ class DiagnosticResult:
 
 class DiagnosticAgent:
     """Agent class for diagnostics"""
+
     def __init__(self):
         self.llm = get_llm()
         self.tools = build_tools()
@@ -35,19 +37,18 @@ class DiagnosticAgent:
 
     def _select_tool(self, question: str) -> list[Any]:
         """LLM select tool"""
-        message = [
-            SystemMessage(content=SYSTEM_CHOICE),
-            HumanMessage(content=question)
-        ]
+        message = [SystemMessage(content=SYSTEM_CHOICE), HumanMessage(content=question)]
 
         response = self.llm_with_tools.invoke(message)
         return response.tool_calls or []
 
-    def _analyze(self, question: str, tool: str, observation: str) -> str | list[str | dict[Any, Any]]:
+    def _analyze(
+        self, question: str, tool: str, observation: str
+    ) -> str | list[str | dict[Any, Any]]:
         """LLM analyze tool command"""
         message = [
             SystemMessage(content=SYSTEM_ANALYSIS),
-            HumanMessage(content=setup_human_analysis(question, tool, observation))
+            HumanMessage(content=setup_human_analysis(question, tool, observation)),
         ]
         return self.llm.invoke(message).content
 
@@ -57,9 +58,7 @@ class DiagnosticAgent:
 
         tool_calls = self._select_tool(question)
         if not tool_calls:
-            result.error = (
-                "O modelo não escolheu nenhuma ferramenta para esta pergunta."
-            )
+            result.error = "O modelo não escolheu nenhuma ferramenta para esta pergunta."
             result.analysis = (
                 "Não consegui mapear sua pergunta para um comando de diagnóstico "
                 "conhecido. Tente reformular (ex.: disco, memória, nginx, docker)."
