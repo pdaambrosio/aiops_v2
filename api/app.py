@@ -84,7 +84,7 @@ def _register_routes(app: FastAPI) -> None:
     @app.post("/diagnose", response_model=DiagnoseResponse)
     def diagnose(body: DiagnoseRequest, agent: AgentDep, sessions: SessionsDep) -> DiagnoseResponse:
         session_id = sessions.open(body.sessao_id)
-        result = agent.start(body.pergunta, sessions.conversation(session_id))
+        result = agent.start(body.pergunta, sessions.conversation(session_id), session_id)
         return _to_response(result, session_id, sessions)
 
     @app.post("/diagnose/{diagnostico_id}/confirmacao", response_model=DiagnoseResponse)
@@ -97,7 +97,7 @@ def _register_routes(app: FastAPI) -> None:
                 status_code=404, detail="Diagnóstico não encontrado ou já confirmado."
             )
         try:
-            result = agent.resume(diagnostico_id, "s" if body.aprovar else "n")
+            result = agent.resume(diagnostico_id, "s" if body.aprovar else "n", session_id)
         except LookupError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
         return _to_response(result, session_id, sessions)
