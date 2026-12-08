@@ -309,3 +309,68 @@ def test_extra_round_without_new_tool_still_queries_rag(build_graph, output_with
     graph.diagnose("o disco está cheio?")
 
     assert queries == ["o disco está cheio? disco_acima_de_90%"]
+
+
+def test_start_pauses_on_high_command_and_returns_pending(build_graph):
+    graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
+
+    resultado = graph.start("o ip 8.8.8.8 está respondendo?")
+
+    assert resultado.thread_id
+    assert [c["name"] for c in resultado.pending] == ["ping"]
+    assert resultado.pending[0]["comando"] == "ping -c 4 8.8.8.8"
+    assert resultado.report is None
+    assert graph.conversation == []
+
+
+def test_resume_approved_runs_and_finishes(build_graph):
+    graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
+    pausado = graph.start("o ip 8.8.8.8 está respondendo?")
+
+    resultado = graph.resume(pausado.thread_id, "s")
+
+    assert resultado.pending == []
+    assert [s["tool"] for s in resultado.history] == ["ping"]
+    assert resultado.report is not None
+
+
+def test_resume_rejected_does_not_run(build_graph):
+    graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
+    pausado = graph.start("o ip 8.8.8.8 está respondendo?")
+
+    resultado = graph.resume(pausado.thread_id, "n")
+
+    assert resultado.history == []
+    assert resultado.error is not None
+    assert "não confirmada" in resultado.error
+
+
+def test_resume_with_unknown_id_raises_lookup_error(build_graph):
+    graph, _ = build_graph()
+
+    with pytest.raises(LookupError):
+        graph.resume("id-que-nao-existe", "s")
+
+
+def test_resume_cannot_be_repeated(build_graph):
+    graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
+    pausado = graph.start("o ip 8.8.8.8 está respondendo?")
+    graph.resume(pausado.thread_id, "s")
+
+    with pytest.raises(LookupError):
+        graph.resume(pausado.thread_id, "s")
+
+
+def test_start_uses_given_conversation_without_changing_the_instance(build_graph):
+    graph, fake_llm = build_graph()
+    conversa = [{"pergunta": "pergunta de outra sessão", "resposta": "Normal."}]
+
+    graph.start("e os processos?", conversa)
+
+    prompt_humano = (
+        [c for c in fake_llm.invoke.call_args_list if "escolher" in c.args[0][0].content][-1]
+        .args[0][1]
+        .content
+    )
+    assert "pergunta de outra sessão" in prompt_humano
+    assert graph.conversation == []

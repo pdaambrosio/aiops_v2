@@ -1,5 +1,8 @@
 from .commands import ALLOWED_COMMANDS, CATEGORIAS_COMANDOS
 from .settings import (
+    API_HOST,
+    API_MAX_SESSIONS,
+    API_PORT,
     CHROMA_COLLECTION,
     CHROMA_DIR,
     COMMAND_TIMEOUT,
@@ -23,6 +26,9 @@ from .settings import (
 )
 
 __all__ = [
+    "API_HOST",
+    "API_PORT",
+    "API_MAX_SESSIONS",
     "ALLOWED_COMMANDS",
     "CATEGORIAS_COMANDOS",
     "OLLAMA_BASE_URL",
