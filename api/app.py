@@ -24,7 +24,10 @@ def create_app(agent_factory: Callable[[], AgentGraph] = AgentGraph) -> FastAPI:
         app.state.sessions = SessionStore(
             max_sessions=API_MAX_SESSIONS, max_turns=MAX_CONVERSATION_TURNS
         )
-        yield
+        try:
+            yield
+        finally:
+            app.state.agent.tracing.flush()
 
     app = FastAPI(title="aiops_v2", version="0.1.0", lifespan=lifespan)
     _register_routes(app)
