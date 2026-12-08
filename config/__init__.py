@@ -7,6 +7,9 @@ from .settings import (
     CHROMA_DIR,
     COMMAND_TIMEOUT,
     DEBUG,
+    LANGFUSE_BASE_URL,
+    LANGFUSE_PUBLIC_KEY,
+    LANGFUSE_SECRET_KEY,
     LLM_TEMPERATURE,
     LLM_TOOL_TEMPERATURE,
     LOG_FORMAT,
@@ -21,6 +24,7 @@ from .settings import (
     PLAYBOOK_MAX_DISTANCE,
     PLAYBOOK_TOP_K,
     PLAYBOOKS_DIR,
+    TRACING_ENABLED,
     show_configs,
     validate_config,
 )
@@ -51,4 +55,8 @@ __all__ = [
     "CHROMA_COLLECTION",
     "PLAYBOOK_TOP_K",
     "PLAYBOOK_MAX_DISTANCE",
+    "TRACING_ENABLED",
+    "LANGFUSE_BASE_URL",
+    "LANGFUSE_PUBLIC_KEY",
+    "LANGFUSE_SECRET_KEY",
 ]

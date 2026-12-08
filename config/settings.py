@@ -41,6 +41,12 @@ LOG_FORMAT = "%(asctime)s | %(name)s | %(levelname)s | %(message)s"
 # Debug
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
+# Tracing
+TRACING_ENABLED = os.getenv("TRACING_ENABLED", "false").lower() == "true"
+LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL", "http://localhost:3000")
+LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
+LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
+
 
 def validate_config() -> bool:
     """validate config"""
@@ -66,4 +72,5 @@ def show_configs() -> None:
     print(f"  Timeout    : {COMMAND_TIMEOUT}s")
     print(f"  Max output : {MAX_OUTPUT_LENGTH} chars")
     print(f"  Log level  : {LOG_LEVEL}")
-    print(f"  Debug      : {DEBUG}\n")
+    print(f"  Debug      : {DEBUG}")
+    print(f"  Tracing    : {LANGFUSE_BASE_URL if TRACING_ENABLED else 'desligado'}\n")
