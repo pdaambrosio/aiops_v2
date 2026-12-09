@@ -141,7 +141,7 @@ wheels = [
 
 [[package]]
 name = "aiops-v2"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "arize-phoenix-otel" },
