@@ -13,6 +13,7 @@ from config import ALLOWED_COMMANDS, OLLAMA_MODEL, PLAYBOOKS_DIR
 from evals.cases import CASOS
 from evals.outputs import SAIDA_GENERICA, SAIDAS_NORMAIS
 from rag import search_playbook
+from utils import get_tracing
 
 CRITERIOS = ("tools", "playbook", "problema")
 PASTA_RESULTADOS = Path(__file__).parent / "resultados"
@@ -139,6 +140,7 @@ def main() -> int:
                 f"({resultado['segundos']}s)"
             )
 
+    get_tracing().flush()
     resumos = {caso_id: resumir(lista) for caso_id, lista in execucoes.items()}
     print()
     print(f"Modelo: {OLLAMA_MODEL}")

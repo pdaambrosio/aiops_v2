@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 
 from agents.graph import AgentGraph
 from api.app import create_app
-from tests.test_conversation_memory import make_fake_llm
+from tests.fakes import make_fake_llm
 
 
 @pytest.fixture

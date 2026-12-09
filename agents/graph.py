@@ -1,3 +1,4 @@
+import contextvars
 import operator
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -27,10 +28,10 @@ from agents.prompts import (
 )
 from agents.report import DiagnosisReport, render_report
 from agents.tools import _format_to_llm, build_tools
-from config import ALLOWED_COMMANDS, LLM_TOOL_TEMPERATURE
+from config import ALLOWED_COMMANDS, LLM_TOOL_TEMPERATURE, OLLAMA_MODEL
 from core import ValidationError, execute, mount_command, summarize_result
 from rag import search_playbook
-from utils import get_logger
+from utils import Tracing, get_logger, get_tracing
 
 logger = get_logger(__name__)
 
@@ -98,6 +99,7 @@ class AgentGraph:
         max_parallel: int = MAX_PARALLEL_COMMANDS,
         max_conversation_turns: int = MAX_CONVERSATION_TURNS,
         confirm_callback: Callable[[list[dict[str, Any]]], str] | None = None,
+        tracing: Tracing | None = None,
     ) -> None:
         self.max_iterations = max_iterations
         self.max_llm_retries = max_llm_retries
@@ -105,6 +107,8 @@ class AgentGraph:
         self.max_conversation_turns = max_conversation_turns
         self.confirm_callback = confirm_callback or self._default_confirm_callback
         self.conversation: list[dict[str, Any]] = []
+        self.tracing = tracing or get_tracing()
+        self.session_id = str(uuid4())
         self.llm = get_llm()
         self.llm_decision = get_llm(LLM_TOOL_TEMPERATURE)
         self.tools = build_tools()
@@ -234,8 +238,14 @@ class AgentGraph:
         """Run a single validated command and summarize its output."""
         name, command = check["name"], check["comando"]
         cfg = ALLOWED_COMMANDS[name]
-        result = execute(command, timeout=cfg.get("timeout"))
-        summary = summarize_result(result)
+        with self.tracing.observation(name=f"tool:{name}", as_type="tool", input=command) as span:
+            result = execute(command, timeout=cfg.get("timeout"))
+            summary = summarize_result(result)
+            span.update(
+                output=summary["text"],
+                metadata={"alertas": summary["alerts"], "success": summary["success"]},
+                error=None if summary["success"] else "comando falhou",
+            )
         summary["comando"] = command
         summary["tool"] = name
         return summary
@@ -251,8 +261,11 @@ class AgentGraph:
 
         workers = min(len(checked), self.max_parallel)
         logger.info(f"execute: {len(checked)} comando(s) em {workers} thread(s)")
+        contexts = [contextvars.copy_context() for _ in checked]
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            summarized = list(pool.map(self._execute_one, checked))
+            summarized = list(
+                pool.map(lambda ctx, check: ctx.run(self._execute_one, check), contexts, checked)
+            )
         return {"summary": summarized}
 
     def _n_analyze(self, state: AgentState) -> dict[str, Any]:
@@ -324,11 +337,16 @@ class AgentGraph:
 
         query = f"{state['question']} {' '.join(alerts)}"
 
-        try:
-            playbook = search_playbook(query)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"retrieve_playbook: busca falhou, seguindo sem o playbook: {e}")
-            return {}
+        with self.tracing.observation(
+            name="rag:search_playbook", as_type="retriever", input=query
+        ) as span:
+            try:
+                playbook = search_playbook(query)
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"retrieve_playbook: busca falhou, seguindo sem o playbook: {e}")
+                span.update(error=str(e))
+                return {}
+            span.update(output=playbook.splitlines()[0] if playbook else None)
 
         if playbook:
             logger.info("retrieve_playbook: playbook candidato injetado no prompt do finalize")
@@ -459,14 +477,47 @@ class AgentGraph:
         b_graph.add_edge("finalize", END)
         return b_graph.compile(checkpointer=self.checkpointer)
 
-    def _config(self, thread_id: str) -> RunnableConfig:
+    def _config(self, thread_id: str, session_id: str | None = None) -> RunnableConfig:
         return {
             "configurable": {"thread_id": thread_id},
             "recursion_limit": self.max_iterations * 7 + 5,
+            "metadata": {"session_id": session_id or self.session_id},
         }
 
+    def _run(
+        self,
+        graph_input: AgentState | Command[str],
+        thread_id: str,
+        trace_input: Any,
+        session_id: str | None,
+    ) -> DiagnosticResult:
+        config = self._config(thread_id, session_id)
+        with self.tracing.trace(
+            name="diagnose",
+            input=trace_input,
+            session_id=config["metadata"]["session_id"],
+            tags=[OLLAMA_MODEL],
+            seed=thread_id,
+        ) as root:
+            result = self.graph.invoke(graph_input, config=config)
+            diagnostic = self._to_result(thread_id, result)
+            report = diagnostic.report
+            root.update(
+                output=report.model_dump() if report else diagnostic.final_answer,
+                metadata={
+                    "iteracoes": diagnostic.iteration,
+                    "tools": [step["tool"] for step in diagnostic.history],
+                    "pendentes": [c["name"] for c in diagnostic.pending],
+                    "erros": diagnostic.error,
+                },
+            )
+        return diagnostic
+
     def start(
-        self, question: str, conversation: list[dict[str, Any]] | None = None
+        self,
+        question: str,
+        conversation: list[dict[str, Any]] | None = None,
+        session_id: str | None = None,
     ) -> DiagnosticResult:
         if conversation is None:
             conversation = self.conversation
@@ -479,16 +530,14 @@ class AgentGraph:
             "errors": [],
             "analyses": [],
         }
-        thread_id = str(uuid4())
-        result = self.graph.invoke(initial_state, config=self._config(thread_id))
-        return self._to_result(thread_id, result)
+        return self._run(initial_state, str(uuid4()), question, session_id)
 
-    def resume(self, thread_id: str, answer: str) -> DiagnosticResult:
-        config = self._config(thread_id)
-        if not self.graph.get_state(config).next:
+    def resume(
+        self, thread_id: str, answer: str, session_id: str | None = None
+    ) -> DiagnosticResult:
+        if not self.graph.get_state(self._config(thread_id)).next:
             raise LookupError(f"Nenhum diagnóstico aguardando confirmação com id {thread_id}")
-        result = self.graph.invoke(Command(resume=answer), config=config)
-        return self._to_result(thread_id, result)
+        return self._run(Command(resume=answer), thread_id, {"confirmacao": answer}, session_id)
 
     def _to_result(self, thread_id: str, result: dict[str, Any]) -> DiagnosticResult:
         if "__interrupt__" in result:
