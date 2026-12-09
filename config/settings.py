@@ -1,4 +1,5 @@
 import os
+import tomllib
 from pathlib import Path
 
 # Project paths
@@ -8,6 +9,8 @@ CORE_DIR = PROJECT_ROOT / "core"
 AGENT_DIR = PROJECT_ROOT / "agents"
 UTILS_DIR = PROJECT_ROOT / "utils"
 TESTS_DIR = PROJECT_ROOT / "tests"
+
+APP_VERSION = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text())["project"]["version"]
 
 # Model LLM base (local)
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:12434")

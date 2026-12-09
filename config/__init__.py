@@ -3,6 +3,7 @@ from .settings import (
     API_HOST,
     API_MAX_SESSIONS,
     API_PORT,
+    APP_VERSION,
     CHROMA_COLLECTION,
     CHROMA_DIR,
     COMMAND_TIMEOUT,
@@ -30,6 +31,7 @@ from .settings import (
 )
 
 __all__ = [
+    "APP_VERSION",
     "API_HOST",
     "API_PORT",
     "API_MAX_SESSIONS",

@@ -14,7 +14,7 @@ from api.schemas import (
     Passo,
 )
 from api.sessions import SessionStore
-from config import API_MAX_SESSIONS, OLLAMA_MODEL, validate_config
+from config import API_MAX_SESSIONS, APP_VERSION, OLLAMA_MODEL, validate_config
 
 
 def create_app(agent_factory: Callable[[], AgentGraph] = AgentGraph) -> FastAPI:
@@ -29,7 +29,7 @@ def create_app(agent_factory: Callable[[], AgentGraph] = AgentGraph) -> FastAPI:
         finally:
             app.state.agent.tracing.flush()
 
-    app = FastAPI(title="aiops_v2", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="aiops_v2", version=APP_VERSION, lifespan=lifespan)
     _register_routes(app)
     return app
 
