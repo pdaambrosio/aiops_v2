@@ -4,17 +4,14 @@ import sys
 from collections import defaultdict
 from collections.abc import Sequence
 from unittest.mock import patch
-from uuid import uuid4
 
-from langfuse import Langfuse
-from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.sdk.trace import ReadableSpan
 
 from agents.graph import AgentGraph
 from config import OLLAMA_MODEL
 from evals.cases import CASOS
 from evals.run_evals import ExecutorSimulado
-from utils import Tracing
+from utils import in_memory_tracing
 
 NOS = {
     "decide_tool",
@@ -28,19 +25,6 @@ NOS = {
 }
 
 
-def tracing_em_memoria() -> tuple[Tracing, InMemorySpanExporter]:
-    exporter = InMemorySpanExporter()
-    public_key = f"pk-local-{uuid4()}"
-    client = Langfuse(
-        public_key=public_key,
-        secret_key="sk-local",
-        base_url="http://127.0.0.1:9",
-        span_exporter=exporter,
-        tracer_provider=TracerProvider(),
-    )
-    return Tracing(client, public_key), exporter
-
-
 def imprimir(spans: Sequence[ReadableSpan]) -> None:
     inicio = min(span.start_time or 0 for span in spans)
     por_no: dict[str, float] = defaultdict(float)
@@ -50,8 +34,8 @@ def imprimir(spans: Sequence[ReadableSpan]) -> None:
         comeco = span.start_time or 0
         duracao = ((span.end_time or comeco) - comeco) / 1e6
         atributos = span.attributes or {}
-        tipo = str(atributos.get("langfuse.observation.type", ""))
-        saida = str(atributos.get("langfuse.observation.output", ""))[:50].replace("\n", " ")
+        tipo = str(atributos.get("openinference.span.kind", ""))
+        saida = str(atributos.get("output.value", ""))[:50].replace("\n", " ")
         print(f"{(comeco - inicio) / 1e6:8.0f}  {duracao:8.0f}  {tipo:<10}  {span.name}  {saida}")
         if span.name in NOS:
             por_no[span.name] += duracao
@@ -63,7 +47,7 @@ def imprimir(spans: Sequence[ReadableSpan]) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Mostra o trace de uma pergunta no terminal, sem Langfuse"
+        description="Mostra o trace de uma pergunta no terminal, sem o Phoenix"
     )
     parser.add_argument("caso", help="id de um caso de evals/cases.py")
     args = parser.parse_args()
@@ -74,11 +58,11 @@ def main() -> int:
         return 2
 
     logging.disable(logging.WARNING)
-    tracing, exporter = tracing_em_memoria()
+    tracing, exporter = in_memory_tracing()
     with patch("agents.graph.execute", ExecutorSimulado(caso["saidas"])):
         agente = AgentGraph(tracing=tracing, confirm_callback=lambda payload: "s")
         agente.diagnose(caso["pergunta"])
-    tracing.flush()
+    tracing.close()
 
     imprimir(exporter.get_finished_spans())
     return 0

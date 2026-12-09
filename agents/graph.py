@@ -244,7 +244,7 @@ class AgentGraph:
             span.update(
                 output=summary["text"],
                 metadata={"alertas": summary["alerts"], "success": summary["success"]},
-                level="DEFAULT" if summary["success"] else "WARNING",
+                error=None if summary["success"] else "comando falhou",
             )
         summary["comando"] = command
         summary["tool"] = name
@@ -344,7 +344,7 @@ class AgentGraph:
                 playbook = search_playbook(query)
             except Exception as e:  # noqa: BLE001
                 logger.warning(f"retrieve_playbook: busca falhou, seguindo sem o playbook: {e}")
-                span.update(level="ERROR", status_message=str(e))
+                span.update(error=str(e))
                 return {}
             span.update(output=playbook.splitlines()[0] if playbook else None)
 
@@ -477,11 +477,11 @@ class AgentGraph:
         b_graph.add_edge("finalize", END)
         return b_graph.compile(checkpointer=self.checkpointer)
 
-    def _config(self, thread_id: str) -> RunnableConfig:
+    def _config(self, thread_id: str, session_id: str | None = None) -> RunnableConfig:
         return {
             "configurable": {"thread_id": thread_id},
             "recursion_limit": self.max_iterations * 7 + 5,
-            "callbacks": self.tracing.callbacks(),
+            "metadata": {"session_id": session_id or self.session_id},
         }
 
     def _run(
@@ -491,14 +491,15 @@ class AgentGraph:
         trace_input: Any,
         session_id: str | None,
     ) -> DiagnosticResult:
+        config = self._config(thread_id, session_id)
         with self.tracing.trace(
             name="diagnose",
             input=trace_input,
-            session_id=session_id or self.session_id,
+            session_id=config["metadata"]["session_id"],
             tags=[OLLAMA_MODEL],
             seed=thread_id,
         ) as root:
-            result = self.graph.invoke(graph_input, config=self._config(thread_id))
+            result = self.graph.invoke(graph_input, config=config)
             diagnostic = self._to_result(thread_id, result)
             report = diagnostic.report
             root.update(

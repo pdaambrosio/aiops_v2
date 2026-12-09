@@ -43,9 +43,9 @@ DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
 # Tracing
 TRACING_ENABLED = os.getenv("TRACING_ENABLED", "false").lower() == "true"
-LANGFUSE_BASE_URL = os.getenv("LANGFUSE_BASE_URL", "http://localhost:3000")
-LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY")
-LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY")
+PHOENIX_COLLECTOR_ENDPOINT = os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006")
+PHOENIX_PROJECT_NAME = os.getenv("PHOENIX_PROJECT_NAME", "aiops-v2")
+PHOENIX_API_KEY = os.getenv("PHOENIX_API_KEY")
 
 
 def validate_config() -> bool:
@@ -73,4 +73,4 @@ def show_configs() -> None:
     print(f"  Max output : {MAX_OUTPUT_LENGTH} chars")
     print(f"  Log level  : {LOG_LEVEL}")
     print(f"  Debug      : {DEBUG}")
-    print(f"  Tracing    : {LANGFUSE_BASE_URL if TRACING_ENABLED else 'desligado'}\n")
+    print(f"  Tracing    : {PHOENIX_COLLECTOR_ENDPOINT if TRACING_ENABLED else 'desligado'}\n")
