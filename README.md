@@ -32,7 +32,9 @@ Definidas no `pyproject.toml`:
 | `requests` | 2.34.2 |
 | `fastapi` | 0.165.2 |
 | `uvicorn` | 0.54.0 |
-| `langfuse` | 5.2.0 |
+| `arize-phoenix-otel` | 0.17.3 |
+| `openinference-instrumentation-langchain` | 0.1.91 |
+| `opentelemetry-sdk` | 1.46.1 |
 
 Ferramentas de desenvolvimento (grupo `dev`): `pytest`, `pytest-cov`, `httpx2`, `ruff` e `mypy`.
 
@@ -136,22 +138,33 @@ reinicia. A API não tem autenticação e escuta só em `127.0.0.1` por padrão.
 
 ## Tracing
 
-Cada pergunta pode ser registrada no [Langfuse](https://langfuse.com) como um
-trace: os nós do grafo, as chamadas ao modelo, os comandos executados e a
-busca de playbook, com entradas, saídas e tempos. O tracing é opcional e vem
-desligado. Para ligar, com um Langfuse no ar:
+Cada pergunta pode ser registrada no [Phoenix](https://github.com/Arize-ai/phoenix)
+como um trace: os nós do grafo, as chamadas ao modelo, os comandos executados e
+a busca de playbook, com entradas, saídas e tempos. O tracing é opcional e vem
+desligado.
+
+Suba o Phoenix localmente (um container só, com os dados em SQLite):
 
 ```bash
-export TRACING_ENABLED=true
-export LANGFUSE_BASE_URL=http://localhost:3000
-export LANGFUSE_PUBLIC_KEY=pk-lf-...
-export LANGFUSE_SECRET_KEY=sk-lf-...
-uv run python main.py
+docker run -d --name phoenix -p 6006:6006 \
+  -e PHOENIX_ENABLE_AUTH=false -e PHOENIX_TELEMETRY_ENABLED=false \
+  arizephoenix/phoenix:22.2.0
 ```
 
-As perguntas de uma mesma sessão (do terminal ou da API) ficam agrupadas, e a
-pausa de confirmação continua no mesmo trace. Se o Langfuse estiver fora do
-ar, o agente responde normalmente e só registra avisos de exportação no log.
+E rode o agente com o tracing ligado:
+
+```bash
+TRACING_ENABLED=true uv run python main.py
+```
+
+Os traces aparecem em `http://localhost:6006`, no projeto `aiops-v2`. As
+perguntas de uma mesma sessão (do terminal ou da API) ficam agrupadas, e a
+pausa de confirmação continua no mesmo trace. Se o Phoenix estiver fora do ar,
+o agente responde normalmente e só registra avisos de exportação no log.
+
+A partir da versão 22, o Phoenix sobe com autenticação ligada por padrão. Para
+mantê-la, retire o `PHOENIX_ENABLE_AUTH=false`, crie uma chave de API na
+interface e exporte-a em `PHOENIX_API_KEY`.
 
 Sem servidor, o mesmo trace pode ser visto no terminal para um caso de
 `evals/cases.py`, com saídas simuladas dos comandos:
@@ -185,10 +198,10 @@ As opções podem ser sobrescritas por variáveis de ambiente.
 | `API_HOST` | `127.0.0.1` | endereço da API HTTP |
 | `API_PORT` | `8000` | porta da API HTTP |
 | `API_MAX_SESSIONS` | `100` | sessões de conversa mantidas em memória pela API |
-| `TRACING_ENABLED` | `false` | envia os traces para o Langfuse |
-| `LANGFUSE_BASE_URL` | `http://localhost:3000` | endereço do Langfuse |
-| `LANGFUSE_PUBLIC_KEY` | (sem padrão) | chave pública do projeto no Langfuse |
-| `LANGFUSE_SECRET_KEY` | (sem padrão) | chave secreta do projeto no Langfuse |
+| `TRACING_ENABLED` | `false` | envia os traces para o Phoenix |
+| `PHOENIX_COLLECTOR_ENDPOINT` | `http://localhost:6006` | endereço do Phoenix |
+| `PHOENIX_PROJECT_NAME` | `aiops-v2` | projeto onde os traces são gravados |
+| `PHOENIX_API_KEY` | (sem padrão) | chave de API, só se o Phoenix tiver autenticação |
 
 Exemplo:
 
