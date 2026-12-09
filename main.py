@@ -22,16 +22,7 @@ def _print_result(result: DiagnosticResult) -> None:
     print(f"\n{result.final_answer}")
 
 
-def main() -> int:
-    show_configs()
-    if not validate_config():
-        print("Modelo indisponível. Verifique se o serviço está rodando.")
-        return 1
-
-    print("Inicializando o Agent...")
-    agent = AgentGraph()
-    print("Pronto. Faça uma pergunta sobre o servidor (ou 'sair').\n")
-
+def _repl(agent: AgentGraph) -> int:
     while True:
         try:
             question = input("aiops_v2> ").strip()
@@ -51,6 +42,22 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001
             logger.exception("Erro ao diagnosticar")
             print(f"\nErro inesperado: {e}\n")
+
+
+def main() -> int:
+    show_configs()
+    if not validate_config():
+        print("Modelo indisponível. Verifique se o serviço está rodando.")
+        return 1
+
+    print("Inicializando o Agent...")
+    agent = AgentGraph()
+    print("Pronto. Faça uma pergunta sobre o servidor (ou 'sair').\n")
+
+    try:
+        return _repl(agent)
+    finally:
+        agent.tracing.flush()
 
 
 if __name__ == "__main__":

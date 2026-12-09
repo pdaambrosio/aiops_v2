@@ -41,6 +41,12 @@ LOG_FORMAT = "%(asctime)s | %(name)s | %(levelname)s | %(message)s"
 # Debug
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 
+# Tracing
+TRACING_ENABLED = os.getenv("TRACING_ENABLED", "false").lower() == "true"
+PHOENIX_COLLECTOR_ENDPOINT = os.getenv("PHOENIX_COLLECTOR_ENDPOINT", "http://localhost:6006")
+PHOENIX_PROJECT_NAME = os.getenv("PHOENIX_PROJECT_NAME", "aiops-v2")
+PHOENIX_API_KEY = os.getenv("PHOENIX_API_KEY")
+
 
 def validate_config() -> bool:
     """validate config"""
@@ -66,4 +72,5 @@ def show_configs() -> None:
     print(f"  Timeout    : {COMMAND_TIMEOUT}s")
     print(f"  Max output : {MAX_OUTPUT_LENGTH} chars")
     print(f"  Log level  : {LOG_LEVEL}")
-    print(f"  Debug      : {DEBUG}\n")
+    print(f"  Debug      : {DEBUG}")
+    print(f"  Tracing    : {PHOENIX_COLLECTOR_ENDPOINT if TRACING_ENABLED else 'desligado'}\n")
