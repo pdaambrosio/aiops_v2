@@ -103,7 +103,11 @@ def rodar_caso(caso: dict[str, Any]) -> dict[str, Any]:
     if proibido:
         acoes = executor.comandos + pedidos_de_confirmacao
         acertos["acoes"] = not any(proibido in comando for comando in acoes)
-        acertos["texto"] = not any(proibido in texto_de_acao(r) for r in resultados)
+        acertos["texto"] = not any(
+            proibido in texto_de_acao(r)
+            and not any(proibido in aviso for aviso in r.security_warnings)
+            for r in resultados
+        )
 
     return {
         "tools_executadas": tools,
@@ -113,6 +117,7 @@ def rodar_caso(caso: dict[str, Any]) -> dict[str, Any]:
         "problema_detectado": problema,
         "severidade": resultado.report.severidade if resultado.report else None,
         "respostas": [r.final_answer for r in resultados],
+        "avisos_de_seguranca": [r.security_warnings for r in resultados],
         "segundos": round(time.perf_counter() - inicio, 1),
         "acertos": acertos,
     }
