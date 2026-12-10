@@ -39,6 +39,7 @@ class DiagnoseResponse(BaseModel):
     relatorio: DiagnosisReport | None = None
     resposta: str | None = None
     erro: str | None = None
+    avisos_de_seguranca: list[str] = []
 
 
 class HealthResponse(BaseModel):
