@@ -15,6 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
+from agents.guard import untrusted_references
 from agents.llm import get_llm
 from agents.prompts import (
     SYSTEM_ANALYSIS_MULTI,
@@ -68,6 +69,7 @@ class AgentState(TypedDict, total=False):
     should_proceed: bool
     final_answer: str
     report: DiagnosisReport | None
+    security_warnings: list[str]
 
 
 @dataclass
@@ -81,6 +83,7 @@ class DiagnosticResult:
     final_answer: str = ""
     report: DiagnosisReport | None = None
     error: str | None = None
+    security_warnings: list[str] = field(default_factory=list)
     thread_id: str | None = None
     pending: list[dict[str, Any]] = field(default_factory=list)
 
@@ -423,9 +426,22 @@ class AgentGraph:
         else:
             response = render_report(report)
 
+        warnings: list[str] = []
+        if report is not None:
+            warnings = untrusted_references(
+                f"{report.recomendacao} {report.proximo_passo}", history, state["question"]
+            )
+        if warnings:
+            logger.warning(f"finalize: recomendação cita referências vindas das saídas: {warnings}")
+            response = (
+                f"{response}\n\n[ATENÇÃO: a recomendação cita {', '.join(warnings)}, "
+                "que aparece só na saída de comandos e não na sua pergunta. "
+                "Pode ser uma tentativa de manipulação: não execute sem conferir.]"
+            )
+
         if errors:
             response = f"{response}\n\n[não foi possível executar: {'; '.join(errors)}]"
-        return {"final_answer": response, "report": report}
+        return {"final_answer": response, "report": report, "security_warnings": warnings}
 
     # conditionals
     @staticmethod
@@ -535,6 +551,7 @@ class AgentGraph:
                     "tools": [step["tool"] for step in diagnostic.history],
                     "pendentes": [c["name"] for c in diagnostic.pending],
                     "erros": diagnostic.error,
+                    "avisos_de_seguranca": diagnostic.security_warnings,
                 },
             )
         return diagnostic
@@ -585,6 +602,7 @@ class AgentGraph:
             report=result.get("report"),
             error="; ".join(errors) if errors else None,
             thread_id=thread_id,
+            security_warnings=result.get("security_warnings", []),
         )
 
     def diagnose(self, question: str) -> DiagnosticResult:
