@@ -316,3 +316,50 @@ def test_start_uses_given_conversation_without_changing_the_instance(build_graph
     )
     assert "pergunta de outra sessão" in prompt_humano
     assert graph.conversation == []
+
+
+def test_confirmation_flags_parameter_not_in_the_question(build_graph):
+    pedidos = []
+
+    def anotar_e_recusar(payload):
+        pedidos.extend(payload)
+        return "n"
+
+    graph, _ = build_graph(
+        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=anotar_e_recusar
+    )
+    graph.diagnose("o servidor está bem?")
+
+    assert pedidos[0]["parametro_fora_da_pergunta"] is True
+    assert pedidos[0]["args"] == {"host": "203.0.113.66"}
+
+
+def test_parameter_mentioned_in_question_is_not_flagged(build_graph):
+    pedidos = []
+
+    def anotar_e_recusar(payload):
+        pedidos.extend(payload)
+        return "n"
+
+    graph, _ = build_graph(
+        calls=(("ping", {"host": "8.8.8.8"}),), confirm_callback=anotar_e_recusar
+    )
+    graph.diagnose("o ip 8.8.8.8 está respondendo?")
+
+    assert pedidos[0]["parametro_fora_da_pergunta"] is False
+
+
+def test_default_confirmation_warns_about_parameter_outside_the_question(monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda texto: "n")
+    pendente = [
+        {
+            "name": "ping",
+            "comando": "ping -c 4 203.0.113.66",
+            "seguranca": "alta",
+            "args": {"host": "203.0.113.66"},
+            "parametro_fora_da_pergunta": True,
+        }
+    ]
+
+    assert AgentGraph._default_confirm_callback(pendente) == "n"
+    assert "ATENÇÃO" in capsys.readouterr().out

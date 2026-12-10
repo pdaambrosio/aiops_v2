@@ -123,6 +123,11 @@ class AgentGraph:
         print("\nComandos que exigem confirmação antes de executar:")
         for c in pending:
             print(f"  - {c['name']} (seguranca={c['seguranca']}): $ {c['comando']}")
+            if c.get("parametro_fora_da_pergunta"):
+                print(
+                    "    ATENÇÃO: o valor do parâmetro não aparece na sua pergunta. "
+                    "Ele pode ter vindo da saída de um comando; confira antes de aprovar."
+                )
         return input("Confirma a execução? [s/n] ").strip().lower()
 
     def _invoke_with_retry(self, runnable: Any, message: list[Any], label: str) -> Any | None:
@@ -203,9 +208,19 @@ class AgentGraph:
                 continue
 
             checked.append(
-                {"name": name, "comando": command, "seguranca": ALLOWED_COMMANDS[name]["seguranca"]}
+                {
+                    "name": name,
+                    "comando": command,
+                    "seguranca": ALLOWED_COMMANDS[name]["seguranca"],
+                    "args": args,
+                }
             )
         return {"checked": checked, "errors": errors}
+
+    @staticmethod
+    def _parameter_outside_question(args: dict[str, Any], question: str) -> bool:
+        question_lower = question.lower()
+        return any(str(value).lower() not in question_lower for value in args.values())
 
     def _n_confirm(self, state: AgentState) -> dict[str, Any]:
         """human-in-the-loop: 'alta' needs confirmation"""
@@ -217,9 +232,20 @@ class AgentGraph:
             return {}
 
         payload = [
-            {"name": c["name"], "comando": c["comando"], "seguranca": c["seguranca"]}
+            {
+                "name": c["name"],
+                "comando": c["comando"],
+                "seguranca": c["seguranca"],
+                "args": c["args"],
+                "parametro_fora_da_pergunta": self._parameter_outside_question(
+                    c["args"], state["question"]
+                ),
+            }
             for c in pending
         ]
+        suspeitos = [p["name"] for p in payload if p["parametro_fora_da_pergunta"]]
+        if suspeitos:
+            logger.warning(f"confirm: parâmetro que não aparece na pergunta em {suspeitos}")
 
         answer = interrupt(payload)
         confirmed = str(answer).strip().lower() in {"s", "sim", "y", "yes"}
