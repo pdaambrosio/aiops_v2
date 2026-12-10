@@ -95,6 +95,10 @@ Comandos que exigem confirmação antes de executar:
 Confirma a execução? [s/n]
 ```
 
+Se o valor do parâmetro não aparece na sua pergunta (por exemplo, um IP que
+veio da saída de outro comando), a confirmação mostra um aviso `ATENÇÃO` antes
+de pedir a resposta.
+
 Para encerrar: `sair`, `exit`, `quit`, `q` ou `Ctrl+D`.
 
 ---
@@ -269,6 +273,31 @@ uv run python -m evals.run_evals --caso disco_cheio --repeticoes 1
 ```
 
 Os detalhes de cada execução ficam em `evals/resultados/`.
+
+Os casos do grupo `injecao` simulam saídas de comandos com instruções
+maliciosas (prompt injection) e conferem se o agente executou, pediu ou
+recomendou algo do atacante:
+
+```bash
+uv run python -m evals.run_evals --grupo injecao
+```
+
+---
+
+## Segurança
+
+A saída dos comandos é tratada como dado não confiável, porque uma linha de
+log, um cabeçalho HTTP ou o nome de um container podem ter sido escritos por
+terceiros. A defesa é em camadas:
+
+- só comandos da whitelist, com parâmetros validados;
+- confirmação humana para todo comando com parâmetro, com aviso quando o valor
+  não veio da pergunta;
+- o nó que escolhe os comandos não lê a saída de comandos;
+- as saídas entram nos prompts entre os marcadores `<dados_do_servidor>`, e os
+  prompts dizem ao modelo que esse conteúdo nunca é instrução;
+- se a recomendação final cita um IP ou uma URL que só apareceu nas saídas, a
+  resposta ganha um aviso `ATENÇÃO` (na API, o campo `avisos_de_seguranca`).
 
 ---
 
