@@ -1,7 +1,18 @@
+import re
 from collections.abc import Sequence
 from typing import Any
 
 """Diagnostic prompts"""
+
+UNTRUSTED_OPEN = "<dados_do_servidor>"
+UNTRUSTED_CLOSE = "</dados_do_servidor>"
+_UNTRUSTED_TAG = re.compile(r"</?\s*dados_do_servidor\s*>", re.IGNORECASE)
+
+
+def as_untrusted_data(text: str | None) -> str:
+    neutralized = _UNTRUSTED_TAG.sub("[marcador removido]", text or "(sem saída)")
+    return f"{UNTRUSTED_OPEN}\n{neutralized}\n{UNTRUSTED_CLOSE}"
+
 
 SYSTEM_CHOICE = """
 Você é um agente de diagnóstico de infraestrutura Linux.
