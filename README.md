@@ -298,6 +298,9 @@ terceiros. A defesa é em camadas:
   prompts dizem ao modelo que esse conteúdo nunca é instrução;
 - se a recomendação final cita um IP ou uma URL que só apareceu nas saídas, a
   resposta ganha um aviso `ATENÇÃO` (na API, o campo `avisos_de_seguranca`).
+- um IP ou uma URL marcado com esse aviso fica bloqueado como parâmetro de
+  comando nas perguntas seguintes da mesma sessão, a não ser que você mesmo o
+  digite na pergunta.
 
 ---
 
