@@ -17,3 +17,17 @@ def untrusted_references(text: str, history: list[dict[str, Any]], question: str
     return [
         ref for ref in _references(text) if ref in outputs and ref.lower() not in question_lower
     ]
+
+
+def flagged_parameter(
+    args: dict[str, Any], conversation: list[dict[str, Any]], question: str
+) -> str | None:
+    flagged = {ref.lower() for turn in conversation for ref in turn.get("avisos") or []}
+    question_lower = question.lower()
+    for value in args.values():
+        text = str(value).lower()
+        if text in question_lower:
+            continue
+        if any(ref in text or text in ref for ref in flagged if len(text) >= 7):
+            return str(value)
+    return None

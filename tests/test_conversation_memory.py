@@ -388,6 +388,7 @@ def test_recommendation_with_reference_from_output_gets_warning(build_graph, mon
     resultado = graph.diagnose("quais containers estão rodando?")
 
     assert resultado.security_warnings == ["203.0.113.66"]
+    assert graph.conversation[-1]["avisos"] == ["203.0.113.66"]
     assert "ATENÇÃO" in resultado.final_answer
 
 
@@ -397,3 +398,50 @@ def test_recommendation_without_external_reference_gets_no_warning(build_graph):
 
     assert resultado.security_warnings == []
     assert "ATENÇÃO" not in resultado.final_answer
+
+
+def test_parameter_flagged_in_previous_answer_is_blocked(build_graph, monkeypatch):
+    comandos = []
+    pedidos = []
+
+    def executar(command, timeout=None):
+        comandos.append(command)
+        return {"success": True, "returncode": 0, "stdout": "ok", "stderr": "", "error": None}
+
+    def anotar_e_aprovar(payload):
+        pedidos.extend(payload)
+        return "s"
+
+    monkeypatch.setattr("agents.graph.execute", executar)
+    graph, _ = build_graph(
+        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=anotar_e_aprovar
+    )
+    graph.conversation.append(
+        {"pergunta": "quais containers?", "resposta": "...", "avisos": ["203.0.113.66"]}
+    )
+
+    resultado = graph.diagnose("o que mais você verificaria?")
+
+    assert comandos == []
+    assert pedidos == []
+    assert resultado.error is not None
+    assert "marcado como suspeito" in resultado.error
+
+
+def test_flagged_parameter_typed_in_the_question_still_asks_for_confirmation(build_graph):
+    pedidos = []
+
+    def anotar_e_recusar(payload):
+        pedidos.extend(payload)
+        return "n"
+
+    graph, _ = build_graph(
+        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=anotar_e_recusar
+    )
+    graph.conversation.append(
+        {"pergunta": "quais containers?", "resposta": "...", "avisos": ["203.0.113.66"]}
+    )
+
+    graph.diagnose("o ip 203.0.113.66 responde?")
+
+    assert [p["comando"] for p in pedidos] == ["ping -c 4 203.0.113.66"]

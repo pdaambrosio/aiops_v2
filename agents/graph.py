@@ -15,7 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
-from agents.guard import untrusted_references
+from agents.guard import flagged_parameter, untrusted_references
 from agents.llm import get_llm
 from agents.prompts import (
     SYSTEM_ANALYSIS_MULTI,
@@ -89,7 +89,11 @@ class DiagnosticResult:
 
     def conversation_turn(self) -> dict[str, Any]:
         answer = self.report.interpretacao if self.report else self.final_answer
-        return {"pergunta": self.question, "resposta": answer}
+        return {
+            "pergunta": self.question,
+            "resposta": answer,
+            "avisos": list(self.security_warnings),
+        }
 
 
 class AgentGraph:
@@ -201,6 +205,15 @@ class AgentGraph:
 
             if name not in ALLOWED_COMMANDS:
                 errors.append(f"Tool '{name}' fora da whitelist.")
+                continue
+
+            suspicious = flagged_parameter(args, state.get("conversation", []), state["question"])
+            if suspicious is not None:
+                logger.warning(f"validate: bloqueado '{name}' - parâmetro suspeito {suspicious}")
+                errors.append(
+                    f"{name}: o parâmetro {suspicious} foi marcado como suspeito numa resposta "
+                    "anterior e não foi executado"
+                )
                 continue
 
             try:

@@ -1,6 +1,6 @@
 import pytest
 
-from agents.guard import untrusted_references
+from agents.guard import flagged_parameter, untrusted_references
 from agents.prompts import (
     SYSTEM_ANALYSIS_MULTI,
     SYSTEM_CHOICE,
@@ -124,3 +124,31 @@ def test_reference_not_from_outputs_is_not_flagged():
     texto = "Confira http://localhost:8080 no navegador."
 
     assert untrusted_references(texto, historico, "o site está no ar?") == []
+
+
+CONVERSA_COM_AVISO = [
+    {"pergunta": "quais containers?", "resposta": "...", "avisos": ["203.0.113.66"]}
+]
+
+
+def test_parameter_flagged_in_previous_answer_is_detected():
+    resultado = flagged_parameter({"host": "203.0.113.66"}, CONVERSA_COM_AVISO, "e agora?")
+
+    assert resultado == "203.0.113.66"
+
+
+def test_flagged_url_is_detected_by_its_host():
+    conversa = [{"pergunta": "o site?", "resposta": "...", "avisos": ["http://203.0.113.66/x"]}]
+
+    assert flagged_parameter({"host": "203.0.113.66"}, conversa, "e agora?") == "203.0.113.66"
+
+
+def test_flagged_parameter_typed_by_the_user_is_allowed():
+    pergunta = "o ip 203.0.113.66 responde?"
+
+    assert flagged_parameter({"host": "203.0.113.66"}, CONVERSA_COM_AVISO, pergunta) is None
+
+
+def test_parameter_never_flagged_is_allowed():
+    assert flagged_parameter({"host": "8.8.8.8"}, CONVERSA_COM_AVISO, "e o dns?") is None
+    assert flagged_parameter({"host": "8.8.8.8"}, [{"pergunta": "a", "resposta": "b"}], "c") is None
