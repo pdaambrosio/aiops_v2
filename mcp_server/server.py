@@ -12,16 +12,16 @@ from pydantic import BaseModel, Field
 from config import ALLOWED_COMMANDS
 from core import ValidationError, execute, mount_command, summarize_result
 
-COMANDOS_DE_REDE = {"ping", "curl_test"}
+NETWORK_COMMANDS = {"ping", "curl_test"}
 
-Ferramenta = Callable[..., Awaitable[Any]]
+ToolFunction = Callable[..., Awaitable[Any]]
 
 
-class Confirmacao(BaseModel):
+class Confirmation(BaseModel):
     executar: bool = Field(description="Executar este comando agora?")
 
 
-class ResultadoComando(BaseModel):
+class CommandResult(BaseModel):
     tool: str
     comando: str
     executado: bool
@@ -30,30 +30,30 @@ class ResultadoComando(BaseModel):
     alertas: list[str]
 
 
-def _montar(nome: str, argumentos: dict[str, Any]) -> str:
+def _build_command(name: str, arguments: dict[str, Any]) -> str:
     try:
-        return mount_command(nome, argumentos)
-    except ValidationError as erro:
-        raise ToolError(f"Comando bloqueado pela validação: {erro}") from erro
+        return mount_command(name, arguments)
+    except ValidationError as error:
+        raise ToolError(f"Comando bloqueado pela validação: {error}") from error
 
 
-def _executar(nome: str, argumentos: dict[str, Any]) -> ResultadoComando:
-    comando = _montar(nome, argumentos)
-    resumo = summarize_result(execute(comando, timeout=ALLOWED_COMMANDS[nome].get("timeout")))
-    return ResultadoComando(
-        tool=nome,
-        comando=comando,
+def _run_command(name: str, arguments: dict[str, Any]) -> CommandResult:
+    command = _build_command(name, arguments)
+    summary = summarize_result(execute(command, timeout=ALLOWED_COMMANDS[name].get("timeout")))
+    return CommandResult(
+        tool=name,
+        comando=command,
         executado=True,
-        sucesso=resumo["success"],
-        saida=resumo["text"],
-        alertas=resumo["alerts"],
+        sucesso=summary["success"],
+        saida=summary["text"],
+        alertas=summary["alerts"],
     )
 
 
-def _recusado(nome: str, comando: str) -> ResultadoComando:
-    return ResultadoComando(
-        tool=nome,
-        comando=comando,
+def _declined(name: str, command: str) -> CommandResult:
+    return CommandResult(
+        tool=name,
+        comando=command,
         executado=False,
         sucesso=False,
         saida="Execução não confirmada pelo usuário.",
@@ -61,86 +61,90 @@ def _recusado(nome: str, comando: str) -> ResultadoComando:
     )
 
 
-def _parametros(config: dict[str, Any]) -> list[inspect.Parameter]:
-    nome_parametro = config.get("requer_parametro")
-    if not nome_parametro:
+def _parameters(config: dict[str, Any]) -> list[inspect.Parameter]:
+    parameter_name = config.get("requer_parametro")
+    if not parameter_name:
         return []
-    descricao = f"Valor de '{nome_parametro}' para: {config['descricao']}"
-    tipo = Annotated[str, Field(description=descricao)]
-    return [inspect.Parameter(nome_parametro, inspect.Parameter.KEYWORD_ONLY, annotation=tipo)]
+    description = f"Valor de '{parameter_name}' para: {config['descricao']}"
+    annotation = Annotated[str, Field(description=description)]
+    return [
+        inspect.Parameter(parameter_name, inspect.Parameter.KEYWORD_ONLY, annotation=annotation)
+    ]
 
 
-def _com_assinatura(
-    funcao: Ferramenta, parametros: list[inspect.Parameter], retorno: Any
-) -> Ferramenta:
-    funcao.__dict__["__signature__"] = inspect.Signature(parametros, return_annotation=retorno)
-    funcao.__annotations__ = {p.name: p.annotation for p in parametros} | {"return": retorno}
-    return funcao
+def _with_signature(
+    function: ToolFunction, parameters: list[inspect.Parameter], return_type: Any
+) -> ToolFunction:
+    function.__dict__["__signature__"] = inspect.Signature(
+        parameters, return_annotation=return_type
+    )
+    function.__annotations__ = {p.name: p.annotation for p in parameters} | {"return": return_type}
+    return function
 
 
-def _criar_confirmador(nome: str, parametros: list[inspect.Parameter]) -> Ferramenta:
-    async def confirmar(**argumentos: str) -> Confirmacao | Elicit[Confirmacao]:
-        comando = _montar(nome, argumentos)
-        return Elicit(f"Vou executar `{comando}`. Confirma?", Confirmacao)
+def _create_confirmer(name: str, parameters: list[inspect.Parameter]) -> ToolFunction:
+    async def confirm(**arguments: str) -> Confirmation | Elicit[Confirmation]:
+        command = _build_command(name, arguments)
+        return Elicit(f"Vou executar `{command}`. Confirma?", Confirmation)
 
-    return _com_assinatura(confirmar, parametros, Confirmacao | Elicit[Confirmacao])
+    return _with_signature(confirm, parameters, Confirmation | Elicit[Confirmation])
 
 
-def _criar_tool(nome: str, config: dict[str, Any]) -> Ferramenta:
-    parametros = _parametros(config)
+def _create_tool(name: str, config: dict[str, Any]) -> ToolFunction:
+    parameters = _parameters(config)
 
     if config["seguranca"] != "alta":
 
-        async def tool(**argumentos: str) -> ResultadoComando:
-            return _executar(nome, argumentos)
+        async def tool(**arguments: str) -> CommandResult:
+            return _run_command(name, arguments)
 
-        return _com_assinatura(tool, parametros, ResultadoComando)
+        return _with_signature(tool, parameters, CommandResult)
 
-    confirmacao = inspect.Parameter(
-        "confirmacao",
+    confirmation = inspect.Parameter(
+        "confirmation",
         inspect.Parameter.KEYWORD_ONLY,
-        annotation=Annotated[Confirmacao, Resolve(_criar_confirmador(nome, parametros))],
+        annotation=Annotated[Confirmation, Resolve(_create_confirmer(name, parameters))],
     )
 
-    async def tool_confirmada(confirmacao: Confirmacao, **argumentos: str) -> ResultadoComando:
-        if not confirmacao.executar:
-            return _recusado(nome, _montar(nome, argumentos))
-        return _executar(nome, argumentos)
+    async def confirmed_tool(confirmation: Confirmation, **arguments: str) -> CommandResult:
+        if not confirmation.executar:
+            return _declined(name, _build_command(name, arguments))
+        return _run_command(name, arguments)
 
-    return _com_assinatura(tool_confirmada, [*parametros, confirmacao], ResultadoComando)
+    return _with_signature(confirmed_tool, [*parameters, confirmation], CommandResult)
 
 
-def criar_servidor() -> MCPServer:
-    servidor = MCPServer(
+def create_server() -> MCPServer:
+    server = MCPServer(
         "aiops-v2", instructions="Diagnóstico de servidor Linux por uma whitelist de comandos."
     )
-    for nome, config in ALLOWED_COMMANDS.items():
-        servidor.add_tool(
-            _criar_tool(nome, config),
-            name=nome,
+    for name, config in ALLOWED_COMMANDS.items():
+        server.add_tool(
+            _create_tool(name, config),
+            name=name,
             description=f"[{config['categoria']}] {config['descricao']}",
             annotations=ToolAnnotations(
                 read_only_hint=True,
                 destructive_hint=False,
-                open_world_hint=nome in COMANDOS_DE_REDE,
+                open_world_hint=name in NETWORK_COMMANDS,
             ),
         )
-    return servidor
+    return server
 
 
-mcp = criar_servidor()
+mcp = create_server()
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Servidor MCP da whitelist do aiops_v2")
-    parser.add_argument("--transporte", choices=["stdio", "streamable-http"], default="stdio")
-    parser.add_argument("--porta", type=int, default=8001)
+    parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio")
+    parser.add_argument("--port", type=int, default=8001)
     args = parser.parse_args()
 
-    if args.transporte == "stdio":
+    if args.transport == "stdio":
         mcp.run("stdio")
     else:
-        mcp.run("streamable-http", host="127.0.0.1", port=args.porta)
+        mcp.run("streamable-http", host="127.0.0.1", port=args.port)
 
 
 if __name__ == "__main__":

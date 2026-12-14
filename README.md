@@ -153,7 +153,7 @@ valida, executa e devolve a saída resumida de cada comando, com os alertas.
 uv run python -m mcp_server.server
 
 # Streamable HTTP em http://127.0.0.1:8001/mcp
-uv run python -m mcp_server.server --transporte streamable-http
+uv run python -m mcp_server.server --transport streamable-http
 ```
 
 Para registrar no Claude Code, use o caminho absoluto do projeto:
@@ -172,8 +172,8 @@ Para testar sem um cliente MCP, o cliente manual inicia o servidor e pergunta
 a confirmação no terminal:
 
 ```bash
-uv run python -m mcp_server.cliente_manual uptime
-uv run python -m mcp_server.cliente_manual ping '{"host": "8.8.8.8"}'
+uv run python -m mcp_server.manual_client uptime
+uv run python -m mcp_server.manual_client ping '{"host": "8.8.8.8"}'
 ```
 
 ---

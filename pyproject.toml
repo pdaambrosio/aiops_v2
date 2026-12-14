@@ -33,7 +33,7 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["agents", "api", "config", "core", "mcp_server", "rag", "utils", "main"]
-omit = ["api/__main__.py", "mcp_server/cliente_manual.py"]
+omit = ["api/__main__.py", "mcp_server/manual_client.py"]
 
 [tool.coverage.report]
 fail_under = 85
