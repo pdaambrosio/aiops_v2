@@ -61,6 +61,57 @@ curl -s http://localhost:12434/api/tags
 
 ---
 
+## Docker Compose
+
+O `compose.yaml` sobe a API, a interface web e o Phoenix com um comando só. Os
+modelos continuam no Docker Model Runner da máquina (porta `12434`), com os
+mesmos `docker model pull` da instalação.
+
+```bash
+docker compose up -d --build
+```
+
+| Serviço | Endereço | O que é |
+|---|---|---|
+| `ui` | http://localhost:8090 | interface de chat (Chainlit) |
+| `api` | http://localhost:8000 | API HTTP do agente (`/docs` para a documentação interativa) |
+| `phoenix` | http://localhost:6006 | traces de cada pergunta |
+
+Tudo escuta só em `127.0.0.1`. As três imagens são construídas aqui, sobre a
+imagem oficial `python:3.13-slim`; nenhuma imagem de terceiros sem selo de
+oficial ou de publicador verificado no Docker Hub é usada. O Phoenix é
+instalado pelo PyPI (`arize-phoenix` 22.2.0, travado no `phoenix/uv.lock`), e o
+`uv`, pelo `pip`.
+
+Para acompanhar e parar:
+
+```bash
+docker compose logs -f api
+docker compose down          # para os containers; os traces e o índice dos playbooks ficam nos volumes
+docker compose down -v       # para e apaga também os volumes
+```
+
+As variáveis `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_EMBEDDINGS_MODEL`,
+`TRACING_ENABLED` e `LOG_LEVEL` podem ser trocadas no ambiente ou num arquivo
+`.env` ao lado do `compose.yaml`.
+
+**O que o agente enxerga dentro do container.** Os comandos de diagnóstico
+rodam no container da API, e não diretamente na sua máquina. Para que o
+diagnóstico faça sentido, o serviço `api` usa a rede e os processos do host
+(`network_mode: host` e `pid: host`) e monta o `/var/log` do host só para
+leitura:
+
+| Enxerga o host | Enxerga só o container |
+|---|---|
+| `ps`, `uptime`, `free`, `ss`, `netstat`, `ping`, `curl`, `uname`, os arquivos de `/var/log` | `systemctl`, `journalctl`, `docker`, `apt list`, `df` e `du` (fora de `/var/log`) |
+
+Os comandos da segunda coluna voltam com erro ou mostram os dados do
+container. Para diagnosticar a máquina por completo, rode o agente direto no
+host (`uv run python main.py` ou `uv run python -m api`). O `network_mode:
+host` funciona no Docker Engine do Linux.
+
+---
+
 ## Uso
 
 ```bash
@@ -141,6 +192,37 @@ reinicia. A API não tem autenticação e escuta só em `127.0.0.1` por padrão.
 
 ---
 
+## Interface web (Chainlit)
+
+Uma interface de chat no navegador, feita com [Chainlit](https://chainlit.io),
+que conversa com a API HTTP acima. Ela fica num projeto à parte, em `ui/`, com
+o próprio ambiente: o Chainlit depende do SDK `mcp` 1.x, e o servidor MCP do
+agente usa o 2.x, então os dois não cabem no mesmo ambiente.
+
+Com a API no ar (`uv run python -m api`), em outro terminal:
+
+```bash
+cd ui
+uv sync
+uv run chainlit run app.py --port 8090
+```
+
+A interface abre em `http://localhost:8090`. O `--port` é necessário porque o
+Chainlit usa a 8000 por padrão, a mesma da API.
+
+Cada aba do navegador é uma sessão, com memória de conversa própria. Os
+comandos que exigem confirmação aparecem com os botões **Aprovar** e
+**Recusar** (e o aviso de ATENÇÃO quando o parâmetro não veio da pergunta); os
+comandos executados aparecem como passos antes da resposta.
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `AIOPS_API_URL` | `http://127.0.0.1:8000` | endereço da API do agente |
+| `AIOPS_API_TIMEOUT` | `300` | tempo máximo de uma resposta da API (segundos) |
+| `AIOPS_CONFIRMATION_TIMEOUT` | `300` | tempo para aprovar ou recusar; sem resposta, o comando é recusado |
+
+---
+
 ## Servidor MCP
 
 Os comandos da whitelist também ficam disponíveis como tools de um servidor
@@ -185,12 +267,11 @@ como um trace: os nós do grafo, as chamadas ao modelo, os comandos executados e
 a busca de playbook, com entradas, saídas e tempos. O tracing é opcional e vem
 desligado.
 
-Suba o Phoenix localmente (um container só, com os dados em SQLite):
+Suba o Phoenix localmente (um container só, com os dados em SQLite), pelo
+serviço `phoenix` do `compose.yaml`:
 
 ```bash
-docker run -d --name phoenix -p 6006:6006 \
-  -e PHOENIX_ENABLE_AUTH=false -e PHOENIX_TELEMETRY_ENABLED=false \
-  arizephoenix/phoenix:22.2.0
+docker compose up -d phoenix
 ```
 
 E rode o agente com o tracing ligado:

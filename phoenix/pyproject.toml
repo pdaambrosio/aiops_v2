@@ -1,0 +1,6 @@
+[project]
+name = "aiops-v2-phoenix"
+version = "0.1.0"
+description = "Servidor Phoenix (traces) do aiops_v2, empacotado sobre a imagem oficial do Python"
+requires-python = ">=3.13"
+dependencies = ["arize-phoenix==22.2.0"]
