@@ -153,10 +153,10 @@ Com a API no ar (`uv run python -m api`), em outro terminal:
 ```bash
 cd ui
 uv sync
-uv run chainlit run app.py --port 8080
+uv run chainlit run app.py --port 8090
 ```
 
-A interface abre em `http://localhost:8080`. O `--port` é necessário porque o
+A interface abre em `http://localhost:8090`. O `--port` é necessário porque o
 Chainlit usa a 8000 por padrão, a mesma da API.
 
 Cada aba do navegador é uma sessão, com memória de conversa própria. Os
