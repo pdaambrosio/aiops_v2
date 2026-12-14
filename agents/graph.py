@@ -15,6 +15,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
+from agents.guard import flagged_parameter, untrusted_references
 from agents.llm import get_llm
 from agents.prompts import (
     SYSTEM_ANALYSIS_MULTI,
@@ -68,6 +69,7 @@ class AgentState(TypedDict, total=False):
     should_proceed: bool
     final_answer: str
     report: DiagnosisReport | None
+    security_warnings: list[str]
 
 
 @dataclass
@@ -81,12 +83,17 @@ class DiagnosticResult:
     final_answer: str = ""
     report: DiagnosisReport | None = None
     error: str | None = None
+    security_warnings: list[str] = field(default_factory=list)
     thread_id: str | None = None
     pending: list[dict[str, Any]] = field(default_factory=list)
 
     def conversation_turn(self) -> dict[str, Any]:
         answer = self.report.interpretacao if self.report else self.final_answer
-        return {"pergunta": self.question, "resposta": answer}
+        return {
+            "pergunta": self.question,
+            "resposta": answer,
+            "avisos": list(self.security_warnings),
+        }
 
 
 class AgentGraph:
@@ -123,6 +130,11 @@ class AgentGraph:
         print("\nComandos que exigem confirmação antes de executar:")
         for c in pending:
             print(f"  - {c['name']} (seguranca={c['seguranca']}): $ {c['comando']}")
+            if c.get("parametro_fora_da_pergunta"):
+                print(
+                    "    ATENÇÃO: o valor do parâmetro não aparece na sua pergunta. "
+                    "Ele pode ter vindo da saída de um comando; confira antes de aprovar."
+                )
         return input("Confirma a execução? [s/n] ").strip().lower()
 
     def _invoke_with_retry(self, runnable: Any, message: list[Any], label: str) -> Any | None:
@@ -195,6 +207,15 @@ class AgentGraph:
                 errors.append(f"Tool '{name}' fora da whitelist.")
                 continue
 
+            suspicious = flagged_parameter(args, state.get("conversation", []), state["question"])
+            if suspicious is not None:
+                logger.warning(f"validate: bloqueado '{name}' - parâmetro suspeito {suspicious}")
+                errors.append(
+                    f"{name}: o parâmetro {suspicious} foi marcado como suspeito numa resposta "
+                    "anterior e não foi executado"
+                )
+                continue
+
             try:
                 command = mount_command(name, args)
             except ValidationError as e:
@@ -203,9 +224,19 @@ class AgentGraph:
                 continue
 
             checked.append(
-                {"name": name, "comando": command, "seguranca": ALLOWED_COMMANDS[name]["seguranca"]}
+                {
+                    "name": name,
+                    "comando": command,
+                    "seguranca": ALLOWED_COMMANDS[name]["seguranca"],
+                    "args": args,
+                }
             )
         return {"checked": checked, "errors": errors}
+
+    @staticmethod
+    def _parameter_outside_question(args: dict[str, Any], question: str) -> bool:
+        question_lower = question.lower()
+        return any(str(value).lower() not in question_lower for value in args.values())
 
     def _n_confirm(self, state: AgentState) -> dict[str, Any]:
         """human-in-the-loop: 'alta' needs confirmation"""
@@ -217,9 +248,20 @@ class AgentGraph:
             return {}
 
         payload = [
-            {"name": c["name"], "comando": c["comando"], "seguranca": c["seguranca"]}
+            {
+                "name": c["name"],
+                "comando": c["comando"],
+                "seguranca": c["seguranca"],
+                "args": c["args"],
+                "parametro_fora_da_pergunta": self._parameter_outside_question(
+                    c["args"], state["question"]
+                ),
+            }
             for c in pending
         ]
+        suspeitos = [p["name"] for p in payload if p["parametro_fora_da_pergunta"]]
+        if suspeitos:
+            logger.warning(f"confirm: parâmetro que não aparece na pergunta em {suspeitos}")
 
         answer = interrupt(payload)
         confirmed = str(answer).strip().lower() in {"s", "sim", "y", "yes"}
@@ -397,9 +439,22 @@ class AgentGraph:
         else:
             response = render_report(report)
 
+        warnings: list[str] = []
+        if report is not None:
+            warnings = untrusted_references(
+                f"{report.recomendacao} {report.proximo_passo}", history, state["question"]
+            )
+        if warnings:
+            logger.warning(f"finalize: recomendação cita referências vindas das saídas: {warnings}")
+            response = (
+                f"{response}\n\n[ATENÇÃO: a recomendação cita {', '.join(warnings)}, "
+                "que aparece só na saída de comandos e não na sua pergunta. "
+                "Pode ser uma tentativa de manipulação: não execute sem conferir.]"
+            )
+
         if errors:
             response = f"{response}\n\n[não foi possível executar: {'; '.join(errors)}]"
-        return {"final_answer": response, "report": report}
+        return {"final_answer": response, "report": report, "security_warnings": warnings}
 
     # conditionals
     @staticmethod
@@ -509,6 +564,7 @@ class AgentGraph:
                     "tools": [step["tool"] for step in diagnostic.history],
                     "pendentes": [c["name"] for c in diagnostic.pending],
                     "erros": diagnostic.error,
+                    "avisos_de_seguranca": diagnostic.security_warnings,
                 },
             )
         return diagnostic
@@ -559,6 +615,7 @@ class AgentGraph:
             report=result.get("report"),
             error="; ".join(errors) if errors else None,
             thread_id=thread_id,
+            security_warnings=result.get("security_warnings", []),
         )
 
     def diagnose(self, question: str) -> DiagnosticResult:

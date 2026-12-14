@@ -4,6 +4,7 @@ from typing import Any
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field, create_model
 
+from agents.prompts import as_untrusted_data
 from config import ALLOWED_COMMANDS
 from core import execute, mount_command, summarize_result
 from utils import get_logger
@@ -24,7 +25,7 @@ def execute_tool_command(name: str, parameter: dict[str, Any] | None = None) -> 
 
 def _format_to_llm(summarize: dict[str, Any]) -> str:
     """Format the tool text to LLM"""
-    parts = [f"$ {summarize['comando']}", summarize["text"] or "(sem saída)"]
+    parts = [f"$ {summarize['comando']}", as_untrusted_data(summarize["text"])]
     if summarize["alerts"]:
         parts.append(f"[alertas detectados: {', '.join(summarize['alerts'])}]")
 

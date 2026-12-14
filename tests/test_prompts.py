@@ -39,7 +39,7 @@ def test_follow_up_question_includes_previous_conversation():
     saida = mount_human_choice("e os processos?", [], conversa)
 
     assert "- Pergunta: como está a memória?" in saida
-    assert "Resposta: Normal." in saida
+    assert "Resposta: <dados_do_servidor>\nNormal.\n</dados_do_servidor>" in saida
     assert "Pergunta atual do usuário: e os processos?" in saida
 
 

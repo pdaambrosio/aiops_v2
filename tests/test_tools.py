@@ -23,7 +23,7 @@ from core.validator import ValidationError
 def test_format_to_llm_without_alerts():
     summary = {"comando": "free -h", "text": "Mem: 3.9Gi", "alerts": []}
     saida = _format_to_llm(summary)
-    assert saida == "$ free -h\nMem: 3.9Gi"
+    assert saida == "$ free -h\n<dados_do_servidor>\nMem: 3.9Gi\n</dados_do_servidor>"
     assert "alertas detectados" not in saida
 
 
@@ -34,7 +34,7 @@ def test_format_to_llm_with_alerts():
         "alerts": ["dead", "comando_falhou"],
     }
     saida = _format_to_llm(summary)
-    assert saida.startswith("$ systemctl status nginx\nActive: failed")
+    assert saida.startswith("$ systemctl status nginx\n<dados_do_servidor>\nActive: failed")
     assert "[alertas detectados: dead, comando_falhou]" in saida
 
 

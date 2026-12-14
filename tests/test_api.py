@@ -55,9 +55,23 @@ def test_diagnose_with_high_command_waits_for_confirmation(client):
     assert corpo["status"] == "aguardando_confirmacao"
     assert corpo["diagnostico_id"]
     assert corpo["pendentes"] == [
-        {"name": "ping", "comando": "ping -c 4 8.8.8.8", "seguranca": "alta"}
+        {
+            "name": "ping",
+            "comando": "ping -c 4 8.8.8.8",
+            "seguranca": "alta",
+            "args": {"host": "8.8.8.8"},
+            "parametro_fora_da_pergunta": False,
+        }
     ]
     assert corpo["relatorio"] is None
+
+
+def test_pending_command_flags_parameter_not_in_the_question(client):
+    with client(calls=(("ping", {"host": "203.0.113.66"}),)) as c:
+        resposta = c.post("/diagnose", json={"pergunta": "o servidor está bem?"})
+
+    (pendente,) = resposta.json()["pendentes"]
+    assert pendente["parametro_fora_da_pergunta"] is True
 
 
 def test_approved_confirmation_runs_and_finishes(client):
