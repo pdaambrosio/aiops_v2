@@ -32,8 +32,8 @@ markers = ["e2e: uses the real model and runs real commands"]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["agents", "api", "config", "core", "rag", "utils", "main"]
-omit = ["api/__main__.py"]
+source = ["agents", "api", "config", "core", "mcp_server", "rag", "utils", "main"]
+omit = ["api/__main__.py", "mcp_server/cliente_manual.py"]
 
 [tool.coverage.report]
 fail_under = 85
@@ -44,7 +44,7 @@ exclude_also = ['if __name__ == "__main__":']
 [tool.mypy]
 python_version = "3.13"
 strict = true
-files = ["agents", "api", "config", "core", "rag", "utils", "evals", "main.py", "tests"]
+files = ["agents", "api", "config", "core", "mcp_server", "rag", "utils", "evals", "main.py", "tests"]
 
 [[tool.mypy.overrides]]
 module = "tests.*"
