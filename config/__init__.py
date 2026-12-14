@@ -1,4 +1,4 @@
-from .commands import ALLOWED_COMMANDS, CATEGORIAS_COMANDOS
+from .commands import ALLOWED_COMMANDS, COMMAND_CATEGORIES
 from .settings import (
     API_HOST,
     API_MAX_SESSIONS,
@@ -36,7 +36,7 @@ __all__ = [
     "API_PORT",
     "API_MAX_SESSIONS",
     "ALLOWED_COMMANDS",
-    "CATEGORIAS_COMANDOS",
+    "COMMAND_CATEGORIES",
     "OLLAMA_BASE_URL",
     "OLLAMA_MODEL",
     "LLM_TEMPERATURE",

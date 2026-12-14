@@ -54,15 +54,15 @@ def test_json_round_trip_report():
 
 
 def test_render_with_issue_shows_severity_and_recommendation():
-    texto = render_report(report())
+    text = render_report(report())
 
-    assert texto.startswith("[ALTA] O disco / está com 96% de uso.")
-    assert "Recomendação: Limpar logs antigos em /var/log." in texto
-    assert "Próximo passo: Rodar tamanho_diretorios." in texto
+    assert text.startswith("[ALTA] O disco / está com 96% de uso.")
+    assert "Recomendação: Limpar logs antigos em /var/log." in text
+    assert "Próximo passo: Rodar tamanho_diretorios." in text
 
 
 def test_render_without_issues_omits_the_recommendation():
-    texto = render_report(
+    text = render_report(
         report(
             problema_detectado=False,
             severidade="nenhuma",
@@ -71,10 +71,10 @@ def test_render_without_issues_omits_the_recommendation():
         )
     )
 
-    assert texto.startswith("[OK] ")
-    assert "Recomendação" not in texto
+    assert text.startswith("[OK] ")
+    assert "Recomendação" not in text
 
 
 def test_every_severity_has_a_label():
-    severidades = get_args(DiagnosisReport.model_fields["severidade"].annotation)
-    assert set(severidades) == set(SEVERITY_LABELS)
+    severities = get_args(DiagnosisReport.model_fields["severidade"].annotation)
+    assert set(severities) == set(SEVERITY_LABELS)

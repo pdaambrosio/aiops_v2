@@ -259,9 +259,9 @@ class AgentGraph:
             }
             for c in pending
         ]
-        suspeitos = [p["name"] for p in payload if p["parametro_fora_da_pergunta"]]
-        if suspeitos:
-            logger.warning(f"confirm: parâmetro que não aparece na pergunta em {suspeitos}")
+        suspicious_tools = [p["name"] for p in payload if p["parametro_fora_da_pergunta"]]
+        if suspicious_tools:
+            logger.warning(f"confirm: parâmetro que não aparece na pergunta em {suspicious_tools}")
 
         answer = interrupt(payload)
         confirmed = str(answer).strip().lower() in {"s", "sim", "y", "yes"}

@@ -170,6 +170,6 @@ ALLOWED_COMMANDS: dict[str, dict[str, Any]] = {
     },
 }
 
-CATEGORIAS_COMANDOS: dict[str, list[str]] = {}
-for _nome, _cfg in ALLOWED_COMMANDS.items():
-    CATEGORIAS_COMANDOS.setdefault(_cfg["categoria"], []).append(_nome)
+COMMAND_CATEGORIES: dict[str, list[str]] = {}
+for _name, _config in ALLOWED_COMMANDS.items():
+    COMMAND_CATEGORIES.setdefault(_config["categoria"], []).append(_name)

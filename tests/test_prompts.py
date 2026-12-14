@@ -10,10 +10,10 @@ from agents.prompts import (
 from agents.report import SEVERITY_LABELS, DiagnosisReport
 
 
-def step(tool="memoria_livre", comando="free -h", alertas=None):
+def step(tool="memoria_livre", command="free -h", alertas=None):
     return {
         "tool": tool,
-        "comando": comando,
+        "comando": command,
         "saida": "Mem: 3.9Gi",
         "alertas": alertas or [],
     }
@@ -24,10 +24,10 @@ def test_first_round_sends_the_plain_question():
 
 
 def test_next_round_includes_what_was_already_executed():
-    saida = mount_human_choice("como estão cpu e disco?", ["top_cpu", "espaco_disco"])
+    output = mount_human_choice("como estão cpu e disco?", ["top_cpu", "espaco_disco"])
 
-    assert "Pergunta atual do usuário: como estão cpu e disco?" in saida
-    assert "Comandos já executados nesta investigação: top_cpu, espaco_disco" in saida
+    assert "Pergunta atual do usuário: como estão cpu e disco?" in output
+    assert "Comandos já executados nesta investigação: top_cpu, espaco_disco" in output
 
 
 def test_next_round_has_no_duplicated_line_breaks():
@@ -35,36 +35,36 @@ def test_next_round_has_no_duplicated_line_breaks():
 
 
 def test_follow_up_question_includes_previous_conversation():
-    conversa = [{"pergunta": "como está a memória?", "resposta": "Normal."}]
-    saida = mount_human_choice("e os processos?", [], conversa)
+    conversation = [{"pergunta": "como está a memória?", "resposta": "Normal."}]
+    output = mount_human_choice("e os processos?", [], conversation)
 
-    assert "- Pergunta: como está a memória?" in saida
-    assert "Resposta: <dados_do_servidor>\nNormal.\n</dados_do_servidor>" in saida
-    assert "Pergunta atual do usuário: e os processos?" in saida
+    assert "- Pergunta: como está a memória?" in output
+    assert "Resposta: <dados_do_servidor>\nNormal.\n</dados_do_servidor>" in output
+    assert "Pergunta atual do usuário: e os processos?" in output
 
 
 def test_analysis_receives_every_observation_of_the_round():
-    saida = mount_human_analysis("q", ["$ free -h\nMem: 3.9Gi", "$ df -h\n/dev/sda1 21% /"])
+    output = mount_human_analysis("q", ["$ free -h\nMem: 3.9Gi", "$ df -h\n/dev/sda1 21% /"])
 
-    assert "$ free -h" in saida
-    assert "$ df -h" in saida
-    assert saida.endswith("Analise os resultados e responda ao usuário.")
+    assert "$ free -h" in output
+    assert "$ df -h" in output
+    assert output.endswith("Analise os resultados e responda ao usuário.")
 
 
 def test_decide_next_lists_tools_and_alerts():
-    saida = mount_next_human_choice(
+    output = mount_next_human_choice(
         "q", [step(), step("status_nginx", "systemctl status nginx", ["comando_falhou"])]
     )
 
-    assert "1, tool=memoria_livre | alertas=nenhum" in saida
-    assert "2, tool=status_nginx | alertas=comando_falhou" in saida
+    assert "1, tool=memoria_livre | alertas=nenhum" in output
+    assert "2, tool=status_nginx | alertas=comando_falhou" in output
 
 
 def test_decide_next_includes_the_round_analyses():
-    saida = mount_next_human_choice("q", [step()], ["Memória com folga."])
+    output = mount_next_human_choice("q", [step()], ["Memória com folga."])
 
-    assert "Análises:" in saida
-    assert "- Memória com folga." in saida
+    assert "Análises:" in output
+    assert "- Memória com folga." in output
 
 
 def test_decide_next_without_analyses_prints_no_section():
@@ -72,20 +72,20 @@ def test_decide_next_without_analyses_prints_no_section():
 
 
 def test_finalize_lists_command_and_output():
-    saida = mount_end_human_choice("q", [step()], ["analise consolidada"])
+    output = mount_end_human_choice("q", [step()], ["analise consolidada"])
 
-    assert "$ free -h" in saida
-    assert "Mem: 3.9Gi" in saida
-    assert "analise consolidada" in saida
-    assert "Escreva a resposta final" in saida
+    assert "$ free -h" in output
+    assert "Mem: 3.9Gi" in output
+    assert "analise consolidada" in output
+    assert "Escreva a resposta final" in output
 
 
 def test_finalize_includes_each_step_alerts():
-    saida = mount_end_human_choice(
+    output = mount_end_human_choice(
         "q", [step("tamanho_diretorios", "du -xsh /*", ["comando_falhou"])]
     )
 
-    assert "alertas: comando_falhou" in saida
+    assert "alertas: comando_falhou" in output
 
 
 def test_finalize_marks_step_without_alert_as_none():
@@ -93,26 +93,26 @@ def test_finalize_marks_step_without_alert_as_none():
 
 
 def test_finalize_accepts_being_called_without_analyses():
-    saida = mount_end_human_choice("q", [step()])
+    output = mount_end_human_choice("q", [step()])
 
-    assert "$ free -h" in saida
-    assert "Analises:" not in saida
+    assert "$ free -h" in output
+    assert "Analises:" not in output
 
 
 def test_finalize_includes_previous_conversation():
-    conversa = [{"pergunta": "como está a memória?", "resposta": "Normal."}]
-    saida = mount_end_human_choice("e o disco?", [step()], conversation=conversa)
+    conversation = [{"pergunta": "como está a memória?", "resposta": "Normal."}]
+    output = mount_end_human_choice("e o disco?", [step()], conversation=conversation)
 
-    assert saida.startswith("Conversa até agora nesta sessão:")
-    assert "- Pergunta: como está a memória?" in saida
+    assert output.startswith("Conversa até agora nesta sessão:")
+    assert "- Pergunta: como está a memória?" in output
 
 
 def test_finalize_includes_the_playbook_excerpt():
-    saida = mount_end_human_choice("q", [step()], playbook="# Disco cheio\nSintoma: ...")
+    output = mount_end_human_choice("q", [step()], playbook="# Disco cheio\nSintoma: ...")
 
-    assert "Trecho de runbook interno relevante" in saida
-    assert "# Disco cheio" in saida
-    assert saida.endswith("Escreva a resposta final consolidada do usuário.")
+    assert "Trecho de runbook interno relevante" in output
+    assert "# Disco cheio" in output
+    assert output.endswith("Escreva a resposta final consolidada do usuário.")
 
 
 def test_finalize_without_playbook_does_not_mention_runbook():

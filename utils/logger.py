@@ -12,7 +12,7 @@ def configure_logger() -> None:
     if _configured:
         return
 
-    handler = logging.StreamHandler(sys.stdout)
+    handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(logging.Formatter(LOG_FORMAT))
 
     root = logging.getLogger()

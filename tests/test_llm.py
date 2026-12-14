@@ -48,10 +48,10 @@ def test_tool_choice_temperature_is_zero():
 def test_cache_separates_instances_by_temperature():
     from config import LLM_TOOL_TEMPERATURE
 
-    escolha = get_llm(LLM_TOOL_TEMPERATURE)
-    analise = get_llm()
+    choice = get_llm(LLM_TOOL_TEMPERATURE)
+    analysis = get_llm()
 
-    assert escolha is not analise
-    assert escolha.temperature == LLM_TOOL_TEMPERATURE
-    assert analise.temperature == LLM_TEMPERATURE
-    assert get_llm(LLM_TOOL_TEMPERATURE) is escolha  # segue cacheado
+    assert choice is not analysis
+    assert choice.temperature == LLM_TOOL_TEMPERATURE
+    assert analysis.temperature == LLM_TEMPERATURE
+    assert get_llm(LLM_TOOL_TEMPERATURE) is choice  # segue cacheado
