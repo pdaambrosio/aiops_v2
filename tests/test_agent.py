@@ -54,10 +54,10 @@ class FakeLLM:
         return SimpleNamespace(content=self.content)
 
 
-def summary(comando="free -h", text="Mem: 3.9Gi", alerts=None):
+def summary(command="free -h", text="Mem: 3.9Gi", alerts=None):
     """Monta um retorno de execute_tool_command igual ao de summarize_result."""
     return {
-        "comando": comando,
+        "comando": command,
         "tool": "memoria_livre",
         "text": text,
         "alerts": alerts if alerts is not None else [],
@@ -125,19 +125,19 @@ def test_diagnostic_result_does_not_share_mutables_between_instances():
 
 
 def test_init_binds_every_whitelisted_tool(make_agent):
-    agente, fake = make_agent()
+    agent, fake = make_agent()
     assert {t.name for t in fake.bound_tools} == set(ALLOWED_COMMANDS.keys())
-    assert agente.llm is fake
-    assert isinstance(agente.llm_with_tools, FakeBoundLLM)
+    assert agent.llm is fake
+    assert isinstance(agent.llm_with_tools, FakeBoundLLM)
 
 
 # ---------- _select_tool ----------
 
 
 def test_select_tool_builds_system_choice_and_question(make_agent):
-    agente, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
+    agent, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
 
-    tool_calls = agente._select_tool("os containers estão rodando?")
+    tool_calls = agent._select_tool("os containers estão rodando?")
 
     assert tool_calls == [{"name": "docker_ps", "args": {}}]
     system, human = fake.select_messages
@@ -146,15 +146,15 @@ def test_select_tool_builds_system_choice_and_question(make_agent):
 
 
 def test_select_tool_returns_empty_list_when_tool_calls_is_none(make_agent):
-    agente, _ = make_agent(tool_calls=None)
-    assert agente._select_tool("bom dia") == []
+    agent, _ = make_agent(tool_calls=None)
+    assert agent._select_tool("bom dia") == []
 
 
 def test_select_tool_uses_llm_with_tools_not_plain_llm(make_agent):
     """A escolha da tool precisa passar pelo llm_with_tools; se fosse no
     self.llm o modelo não veria as tools disponíveis."""
-    agente, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
-    agente._select_tool("e os containers?")
+    agent, fake = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
+    agent._select_tool("e os containers?")
     assert fake.analysis_calls == 0
     assert fake.select_messages is not None
 
@@ -163,11 +163,11 @@ def test_select_tool_uses_llm_with_tools_not_plain_llm(make_agent):
 
 
 def test_analyze_builds_system_analysis_and_human_message(make_agent):
-    agente, fake = make_agent(content="Memória saudável.")
+    agent, fake = make_agent(content="Memória saudável.")
 
-    analise = agente._analyze("e a memória?", "memoria_livre", "$ free -h\nMem: 3.9Gi")
+    analysis = agent._analyze("e a memória?", "memoria_livre", "$ free -h\nMem: 3.9Gi")
 
-    assert analise == "Memória saudável."
+    assert analysis == "Memória saudável."
     system, human = fake.analysis_messages
     assert system.content == SYSTEM_ANALYSIS
     assert human.content == setup_human_analysis(
@@ -180,9 +180,9 @@ def test_analyze_builds_system_analysis_and_human_message(make_agent):
 
 def test_diagnose_without_tool_calls_returns_error_and_runs_nothing(make_agent, fake_execute):
     calls = fake_execute()
-    agente, fake = make_agent(tool_calls=[])
+    agent, fake = make_agent(tool_calls=[])
 
-    result = agente.diagnose("qual a capital da França?")
+    result = agent.diagnose("qual a capital da França?")
 
     assert result.tool is None
     assert result.command is None
@@ -198,9 +198,9 @@ def test_diagnose_without_tool_calls_returns_error_and_runs_nothing(make_agent, 
 
 def test_diagnose_tool_outside_whitelist_runs_no_command(make_agent, fake_execute):
     calls = fake_execute()
-    agente, fake = make_agent(tool_calls=[{"name": "rm_rf_slash", "args": {}}])
+    agent, fake = make_agent(tool_calls=[{"name": "rm_rf_slash", "args": {}}])
 
-    result = agente.diagnose("apaga tudo aí")
+    result = agent.diagnose("apaga tudo aí")
 
     assert result.tool == "rm_rf_slash"
     assert result.error == "Tool rm_rf_slash fora da whitelist"
@@ -215,9 +215,9 @@ def test_diagnose_tool_outside_whitelist_runs_no_command(make_agent, fake_execut
 
 def test_diagnose_validation_error_becomes_result_error(make_agent, fake_execute):
     fake_execute(raises=ValidationError("Parâmetro 'x; rm -rf /' contém caracteres não permitidos"))
-    agente, fake = make_agent(tool_calls=[{"name": "ping", "args": {"host": "x; rm -rf /"}}])
+    agent, fake = make_agent(tool_calls=[{"name": "ping", "args": {"host": "x; rm -rf /"}}])
 
-    result = agente.diagnose("dá um ping aí")
+    result = agent.diagnose("dá um ping aí")
 
     assert "caracteres não permitidos" in result.error
     assert result.analysis == "A ferramenta escolhida não é permitida."
@@ -231,10 +231,10 @@ def test_diagnose_does_not_swallow_unexpected_exception(make_agent, fake_execute
     """Só ValidationError é tratada -- outros erros devem propagar em vez de
     virar um diagnóstico silenciosamente vazio."""
     fake_execute(raises=RuntimeError("boom"))
-    agente, _ = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
+    agent, _ = make_agent(tool_calls=[{"name": "docker_ps", "args": {}}])
 
     with pytest.raises(RuntimeError):
-        agente.diagnose("e os containers?")
+        agent.diagnose("e os containers?")
 
 
 # ---------- diagnose: caminho feliz ----------
@@ -242,12 +242,12 @@ def test_diagnose_does_not_swallow_unexpected_exception(make_agent, fake_execute
 
 def test_diagnose_happy_path_without_parameter(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
-    agente, fake = make_agent(
+    agent, fake = make_agent(
         tool_calls=[{"name": "memoria_livre", "args": {}}],
         content="A memória está saudável.",
     )
 
-    result = agente.diagnose("como está a memória?")
+    result = agent.diagnose("como está a memória?")
 
     assert result.error is None
     assert result.tool == "memoria_livre"
@@ -261,11 +261,11 @@ def test_diagnose_happy_path_without_parameter(make_agent, fake_execute):
 
 def test_diagnose_happy_path_with_parameter(make_agent, fake_execute):
     calls = fake_execute(
-        return_value=summary(comando="docker logs --tail=50 nginx", text="log1\nlog2")
+        return_value=summary(command="docker logs --tail=50 nginx", text="log1\nlog2")
     )
-    agente, _ = make_agent(tool_calls=[{"name": "docker_logs", "args": {"container": "nginx"}}])
+    agent, _ = make_agent(tool_calls=[{"name": "docker_logs", "args": {"container": "nginx"}}])
 
-    result = agente.diagnose("mostra os logs do nginx")
+    result = agent.diagnose("mostra os logs do nginx")
 
     assert result.tool == "docker_logs"
     assert result.parameter == {"container": "nginx"}
@@ -276,14 +276,14 @@ def test_diagnose_happy_path_with_parameter(make_agent, fake_execute):
 def test_diagnose_propagates_summarize_alerts(make_agent, fake_execute):
     fake_execute(
         return_value=summary(
-            comando="systemctl status nginx",
+            command="systemctl status nginx",
             text="Active: failed",
             alerts=["comando_falhou", "failed"],
         )
     )
-    agente, _ = make_agent(tool_calls=[{"name": "status_nginx", "args": {}}])
+    agent, _ = make_agent(tool_calls=[{"name": "status_nginx", "args": {}}])
 
-    result = agente.diagnose("o nginx está de pé?")
+    result = agent.diagnose("o nginx está de pé?")
 
     assert result.alerts == ["comando_falhou", "failed"]
     assert result.error is None  # alerta não é erro do agente
@@ -294,14 +294,14 @@ def test_diagnose_passes_formatted_observation_to_analyze(make_agent, fake_execu
     comando prefixado e os alertas anexados."""
     fake_execute(
         return_value=summary(
-            comando="systemctl status nginx",
+            command="systemctl status nginx",
             text="Active: failed",
             alerts=["comando_falhou", "failed"],
         )
     )
-    agente, fake = make_agent(tool_calls=[{"name": "status_nginx", "args": {}}])
+    agent, fake = make_agent(tool_calls=[{"name": "status_nginx", "args": {}}])
 
-    agente.diagnose("o nginx está de pé?")
+    agent.diagnose("o nginx está de pé?")
 
     _, human = fake.analysis_messages
     assert "$ systemctl status nginx" in human.content
@@ -313,14 +313,14 @@ def test_diagnose_passes_formatted_observation_to_analyze(make_agent, fake_execu
 
 def test_diagnose_uses_only_the_first_chosen_tool(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
-    agente, _ = make_agent(
+    agent, _ = make_agent(
         tool_calls=[
             {"name": "memoria_livre", "args": {}},
             {"name": "docker_ps", "args": {}},
         ]
     )
 
-    result = agente.diagnose("me dá um panorama do servidor")
+    result = agent.diagnose("me dá um panorama do servidor")
 
     assert result.tool == "memoria_livre"
     assert len(calls) == 1
@@ -328,9 +328,9 @@ def test_diagnose_uses_only_the_first_chosen_tool(make_agent, fake_execute):
 
 def test_diagnose_missing_args_becomes_empty_dict(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
-    agente, _ = make_agent(tool_calls=[{"name": "memoria_livre"}])
+    agent, _ = make_agent(tool_calls=[{"name": "memoria_livre"}])
 
-    result = agente.diagnose("como está a memória?")
+    result = agent.diagnose("como está a memória?")
 
     assert result.parameter == {}
     assert calls == [("memoria_livre", {})]
@@ -338,9 +338,9 @@ def test_diagnose_missing_args_becomes_empty_dict(make_agent, fake_execute):
 
 def test_diagnose_none_args_becomes_empty_dict(make_agent, fake_execute):
     calls = fake_execute(return_value=summary())
-    agente, _ = make_agent(tool_calls=[{"name": "memoria_livre", "args": None}])
+    agent, _ = make_agent(tool_calls=[{"name": "memoria_livre", "args": None}])
 
-    result = agente.diagnose("como está a memória?")
+    result = agent.diagnose("como está a memória?")
 
     assert result.parameter == {}
     assert calls == [("memoria_livre", {})]
@@ -348,7 +348,7 @@ def test_diagnose_none_args_becomes_empty_dict(make_agent, fake_execute):
 
 def test_diagnose_keeps_the_original_question(make_agent, fake_execute):
     fake_execute(return_value=summary())
-    agente, _ = make_agent(tool_calls=[{"name": "memoria_livre", "args": {}}])
+    agent, _ = make_agent(tool_calls=[{"name": "memoria_livre", "args": {}}])
 
-    pergunta = "tá tudo bonito no servidor?"
-    assert agente.diagnose(pergunta).question == pergunta
+    question = "tá tudo bonito no servidor?"
+    assert agent.diagnose(question).question == question

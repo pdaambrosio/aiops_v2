@@ -186,26 +186,26 @@ def test_disk_below_the_limit_raises_no_alert():
 
 
 def test_snap_at_100_percent_is_ignored():
-    saida = DF.format(used=10, avail=40, pct=21) + "\n/dev/loop3 64M 64M 0 100% /snap/core20/2318"
-    assert detect_threshold_alerts(saida) == []
+    output = DF.format(used=10, avail=40, pct=21) + "\n/dev/loop3 64M 64M 0 100% /snap/core20/2318"
+    assert detect_threshold_alerts(output) == []
 
 
 def test_several_full_partitions_raise_a_single_alert():
-    saida = DF.format(used=48, avail=2, pct=96) + "\n/dev/sdb1 100G 95G 5G 95% /data"
-    assert detect_threshold_alerts(saida) == ["disco_acima_de_90%"]
+    output = DF.format(used=48, avail=2, pct=96) + "\n/dev/sdb1 100G 95G 5G 95% /data"
+    assert detect_threshold_alerts(output) == ["disco_acima_de_90%"]
 
 
 PS = "USER PID %CPU %MEM VSZ RSS TTY STAT START TIME COMMAND\n{linhas}"
 
 
 def test_process_saturating_a_core_raises_alert():
-    saida = PS.format(linhas="www 4411 98.7 3.2 1000 2000 ? R 10:00 5:00 /usr/bin/php-fpm")
-    assert detect_threshold_alerts(saida) == ["processo_com_cpu_alta"]
+    output = PS.format(linhas="www 4411 98.7 3.2 1000 2000 ? R 10:00 5:00 /usr/bin/php-fpm")
+    assert detect_threshold_alerts(output) == ["processo_com_cpu_alta"]
 
 
 def test_the_ps_line_itself_is_ignored():
-    saida = PS.format(linhas="user 9001 300 0.0 12640 4996 ? R 18:18 0:00 ps aux --sort=-%cpu")
-    assert detect_threshold_alerts(saida) == []
+    output = PS.format(linhas="user 9001 300 0.0 12640 4996 ? R 18:18 0:00 ps aux --sort=-%cpu")
+    assert detect_threshold_alerts(output) == []
 
 
 def test_load_above_cores_raises_alert(monkeypatch):
@@ -225,7 +225,7 @@ def test_threshold_empty_text():
 
 
 def test_summarize_result_includes_numeric_alerts():
-    resumo = summarize_result(
+    summary = summarize_result(
         {
             "success": True,
             "stdout": DF.format(used=48, avail=2, pct=96),
@@ -233,4 +233,4 @@ def test_summarize_result_includes_numeric_alerts():
             "error": None,
         }
     )
-    assert "disco_acima_de_90%" in resumo["alerts"]
+    assert "disco_acima_de_90%" in summary["alerts"]

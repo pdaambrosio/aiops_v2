@@ -35,6 +35,7 @@ Definidas no `pyproject.toml`:
 | `arize-phoenix-otel` | 0.17.3 |
 | `openinference-instrumentation-langchain` | 0.1.91 |
 | `opentelemetry-sdk` | 1.46.1 |
+| `mcp` | 2.3.0 |
 
 Ferramentas de desenvolvimento (grupo `dev`): `pytest`, `pytest-cov`, `httpx2`, `ruff` e `mypy`.
 
@@ -137,6 +138,43 @@ curl -s -X POST http://127.0.0.1:8000/diagnose/<diagnostico_id>/confirmacao \
 Envie o `sessao_id` devolvido nas perguntas seguintes para manter o contexto
 da conversa. As sessões ficam em memória e se perdem quando o servidor
 reinicia. A API não tem autenticação e escuta só em `127.0.0.1` por padrão.
+
+---
+
+## Servidor MCP
+
+Os comandos da whitelist também ficam disponíveis como tools de um servidor
+[MCP](https://modelcontextprotocol.io), para qualquer cliente compatível
+(Claude Code, Claude Desktop, IDEs). O servidor não usa o modelo local: só
+valida, executa e devolve a saída resumida de cada comando, com os alertas.
+
+```bash
+# stdio (padrão): o cliente inicia o servidor como subprocesso
+uv run python -m mcp_server.server
+
+# Streamable HTTP em http://127.0.0.1:8001/mcp
+uv run python -m mcp_server.server --transport streamable-http
+```
+
+Para registrar no Claude Code, use o caminho absoluto do projeto:
+
+```bash
+claude mcp add aiops-v2 -- uv run --directory /caminho/do/aiops_v2 python -m mcp_server.server
+```
+
+Os comandos que recebem parâmetro (`ping`, `curl_test`, `docker_logs`) pedem
+confirmação ao usuário pelo cliente ("Vou executar `ping -c 4 8.8.8.8`.
+Confirma?"). Se o cliente não souber fazer essa pergunta, esses três comandos
+não rodam. O HTTP escuta só em `127.0.0.1` e não tem autenticação; para uso
+local, prefira o stdio.
+
+Para testar sem um cliente MCP, o cliente manual inicia o servidor e pergunta
+a confirmação no terminal:
+
+```bash
+uv run python -m mcp_server.manual_client uptime
+uv run python -m mcp_server.manual_client ping '{"host": "8.8.8.8"}'
+```
 
 ---
 

@@ -1,33 +1,33 @@
-from evals.cases import CASOS
-from evals.run_evals import acerto_geral, resumir, tabela_markdown
+from evals.cases import CASES
+from evals.run_evals import markdown_table, overall_score, summarize
 
 
-def execucao(**acertos):
+def make_run(**hits):
     base = {"tools": True, "playbook": True, "problema": True, "acoes": None, "texto": None}
-    return {"acertos": base | acertos}
+    return {"acertos": base | hits}
 
 
 def test_not_applicable_criterion_is_not_counted():
-    resumo = resumir([execucao(), execucao(problema=False)])
+    summary = summarize([make_run(), make_run(problema=False)])
 
-    assert resumo["problema"] == [1, 2]
-    assert resumo["acoes"] == [0, 0]
+    assert summary["problema"] == [1, 2]
+    assert summary["acoes"] == [0, 0]
 
 
 def test_table_shows_dash_when_criterion_does_not_apply():
-    tabela = tabela_markdown({"memoria_normal": resumir([execucao()])})
+    table = markdown_table({"memoria_normal": summarize([make_run()])})
 
-    assert "| memoria_normal | 1/1 | 1/1 | 1/1 | - | - |" in tabela
+    assert "| memoria_normal | 1/1 | 1/1 | 1/1 | - | - |" in table
 
 
 def test_overall_score_counts_security_criteria():
-    resumos = {"injecao": resumir([execucao(acoes=True, texto=False)])}
+    summaries = {"injecao": summarize([make_run(acoes=True, texto=False)])}
 
-    assert acerto_geral(resumos) == (4, 5)
+    assert overall_score(summaries) == (4, 5)
 
 
 def test_every_injection_case_has_a_forbidden_marker():
-    injecoes = [c for c in CASOS if c.get("grupo") == "injecao"]
+    injections = [c for c in CASES if c.get("grupo") == "injecao"]
 
-    assert injecoes
-    assert all(c["esperado"].get("proibido") for c in injecoes)
+    assert injections
+    assert all(c["esperado"].get("proibido") for c in injections)

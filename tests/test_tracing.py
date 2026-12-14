@@ -4,7 +4,7 @@ from agents.graph import AgentGraph
 from tests.fakes import make_fake_llm
 from utils import Observation, Tracing, in_memory_tracing, tracing
 
-DF_CHEIO = {
+DF_FULL = {
     "success": True,
     "returncode": 0,
     "stderr": "",
@@ -32,7 +32,7 @@ def exporter(traced):
 
 @pytest.fixture
 def build_graph(monkeypatch, tracer):
-    monkeypatch.setattr("agents.graph.execute", lambda command, timeout=None: dict(DF_CHEIO))
+    monkeypatch.setattr("agents.graph.execute", lambda command, timeout=None: dict(DF_FULL))
     monkeypatch.setattr("agents.graph.search_playbook", lambda query: "# Disco cheio\nSintoma: ...")
 
     def _build(calls=(("espaco_disco", None),)):

@@ -22,9 +22,9 @@ from core.validator import ValidationError
 
 def test_format_to_llm_without_alerts():
     summary = {"comando": "free -h", "text": "Mem: 3.9Gi", "alerts": []}
-    saida = _format_to_llm(summary)
-    assert saida == "$ free -h\n<dados_do_servidor>\nMem: 3.9Gi\n</dados_do_servidor>"
-    assert "alertas detectados" not in saida
+    output = _format_to_llm(summary)
+    assert output == "$ free -h\n<dados_do_servidor>\nMem: 3.9Gi\n</dados_do_servidor>"
+    assert "alertas detectados" not in output
 
 
 def test_format_to_llm_with_alerts():
@@ -33,15 +33,15 @@ def test_format_to_llm_with_alerts():
         "text": "Active: failed",
         "alerts": ["dead", "comando_falhou"],
     }
-    saida = _format_to_llm(summary)
-    assert saida.startswith("$ systemctl status nginx\n<dados_do_servidor>\nActive: failed")
-    assert "[alertas detectados: dead, comando_falhou]" in saida
+    output = _format_to_llm(summary)
+    assert output.startswith("$ systemctl status nginx\n<dados_do_servidor>\nActive: failed")
+    assert "[alertas detectados: dead, comando_falhou]" in output
 
 
 def test_format_to_llm_empty_text_uses_placeholder():
     summary = {"comando": "uptime", "text": "", "alerts": []}
-    saida = _format_to_llm(summary)
-    assert "(sem saída)" in saida
+    output = _format_to_llm(summary)
+    assert "(sem saída)" in output
 
 
 # ---------- _create_tool: schema dinâmico ----------
@@ -84,14 +84,14 @@ def test_build_tools_creates_one_tool_per_command():
 
 def test_build_tools_names_match_allowed_commands():
     tools = build_tools()
-    nomes_gerados = {t.name for t in tools}
-    assert nomes_gerados == set(ALLOWED_COMMANDS.keys())
+    generated_names = {t.name for t in tools}
+    assert generated_names == set(ALLOWED_COMMANDS.keys())
 
 
 def test_build_tools_all_names_are_unique():
     tools = build_tools()
-    nomes = [t.name for t in tools]
-    assert len(nomes) == len(set(nomes))
+    names = [t.name for t in tools]
+    assert len(names) == len(set(names))
 
 
 # ---------- execute_tool_command (com execute mockado) ----------
@@ -135,11 +135,11 @@ def test_execute_tool_command_blocks_dangerous_parameter_before_running(monkeypa
     Garante que a sanitização do validator.py roda ANTES do execute --
     ou seja, um parâmetro malicioso nunca deve chegar a chamar `execute`.
     """
-    chamou_execute = False
+    execute_called = False
 
     def fake_execute(command, timeout=None):
-        nonlocal chamou_execute
-        chamou_execute = True
+        nonlocal execute_called
+        execute_called = True
         return {"success": True, "returncode": 0, "stdout": "", "stderr": "", "error": None}
 
     monkeypatch.setattr("agents.tools.execute", fake_execute)
@@ -147,7 +147,7 @@ def test_execute_tool_command_blocks_dangerous_parameter_before_running(monkeypa
     with pytest.raises(ValidationError):
         execute_tool_command("ping", {"host": "8.8.8.8; rm -rf /"})
 
-    assert chamou_execute is False
+    assert execute_called is False
 
 
 def test_execute_tool_command_propagates_summarize_alerts(monkeypatch):
@@ -183,9 +183,9 @@ def test_tool_invoke_without_parameter_calls_the_right_func(monkeypatch):
     monkeypatch.setattr("agents.tools.execute", fake_execute)
 
     tool = _create_tool("docker_ps", ALLOWED_COMMANDS["docker_ps"])
-    saida = tool.invoke({})
-    assert "$ docker ps" in saida
-    assert "1 container ativo" in saida
+    output = tool.invoke({})
+    assert "$ docker ps" in output
+    assert "1 container ativo" in output
 
 
 def test_tool_invoke_with_parameter_calls_the_right_func(monkeypatch):
@@ -195,6 +195,6 @@ def test_tool_invoke_with_parameter_calls_the_right_func(monkeypatch):
     monkeypatch.setattr("agents.tools.execute", fake_execute)
 
     tool = _create_tool("ping", ALLOWED_COMMANDS["ping"])
-    saida = tool.invoke({"host": "8.8.8.8"})
-    assert "$ ping -c 4 8.8.8.8" in saida
-    assert "PONG" in saida
+    output = tool.invoke({"host": "8.8.8.8"})
+    assert "$ ping -c 4 8.8.8.8" in output
+    assert "PONG" in output

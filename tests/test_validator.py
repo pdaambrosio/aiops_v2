@@ -68,8 +68,8 @@ def test_validate_parameters_blocks_dangerous_characters(payload):
 
 
 def test_validate_parameters_allows_inner_space():
-    resultado = validate_parameters("meu container")
-    assert resultado == "'meu container'"
+    result = validate_parameters("meu container")
+    assert result == "'meu container'"
 
 
 def test_validate_parameters_accepts_number_converting_to_string():
@@ -77,18 +77,18 @@ def test_validate_parameters_accepts_number_converting_to_string():
 
 
 def test_mount_command_without_parameter():
-    comando = mount_command("memoria_livre")
-    assert comando == "free -h"
+    command = mount_command("memoria_livre")
+    assert command == "free -h"
 
 
 def test_mount_command_with_valid_parameter():
-    comando = mount_command("docker_logs", {"container": "nginx"})
-    assert comando == "docker logs --tail=50 nginx"
+    command = mount_command("docker_logs", {"container": "nginx"})
+    assert command == "docker logs --tail=50 nginx"
 
 
 def test_mount_command_with_parameter_containing_space():
-    comando = mount_command("docker_logs", {"container": "meu app"})
-    assert comando == "docker logs --tail=50 'meu app'"
+    command = mount_command("docker_logs", {"container": "meu app"})
+    assert command == "docker logs --tail=50 'meu app'"
 
 
 def test_mount_command_unknown_tool_raises_error():
@@ -112,15 +112,15 @@ def test_mount_command_string_instead_of_dict_fails():
 
 
 def test_mount_command_correct_way_to_pass_parameter():
-    comando = mount_command("curl_test", {"url": "https://google.com"})
-    assert "https://google.com" in comando
-    assert comando == "curl -I -s -m 5 https://google.com | head -5"
+    command = mount_command("curl_test", {"url": "https://google.com"})
+    assert "https://google.com" in command
+    assert command == "curl -I -s -m 5 https://google.com | head -5"
 
 
 def test_mount_command_accepts_docker_format_double_braces():
-    comando = mount_command("docker_stats")
-    assert comando.startswith("docker stats --no-stream")
-    assert "{{.Container}}" in comando
+    command = mount_command("docker_stats")
+    assert command.startswith("docker stats --no-stream")
+    assert "{{.Container}}" in command
 
 
 def test_simple_placeholder_is_still_detected():

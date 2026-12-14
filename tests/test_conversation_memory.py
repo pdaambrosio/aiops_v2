@@ -57,13 +57,13 @@ def test_second_question_receives_context_from_the_first(build_graph):
     graph.diagnose("como está a memória?")
     graph.diagnose("e os processos, tem algo consumindo muito?")
 
-    chamadas_decide_tool = [
+    decide_tool_calls = [
         c for c in fake_llm.invoke.call_args_list if "escolher" in c.args[0][0].content
     ]
-    prompt_humano = chamadas_decide_tool[-1].args[0][1].content
+    human_prompt = decide_tool_calls[-1].args[0][1].content
 
-    assert "como está a memória?" in prompt_humano
-    assert "Resposta final consolidada fake." in prompt_humano
+    assert "como está a memória?" in human_prompt
+    assert "Resposta final consolidada fake." in human_prompt
 
 
 def test_tool_from_previous_question_can_be_chosen_again(build_graph):
@@ -72,9 +72,9 @@ def test_tool_from_previous_question_can_be_chosen_again(build_graph):
     graph, _ = build_graph()
 
     graph.diagnose("como está a memória?")
-    resultado_2 = graph.diagnose("como está a memória agora?")
+    second_result = graph.diagnose("como está a memória agora?")
 
-    assert [s["tool"] for s in resultado_2.history] == ["memoria_livre"]
+    assert [s["tool"] for s in second_result.history] == ["memoria_livre"]
 
 
 def test_conversation_window_is_limited(build_graph):
@@ -86,23 +86,23 @@ def test_conversation_window_is_limited(build_graph):
     graph.diagnose("pergunta numero 1")
     graph.diagnose("pergunta numero 2")
 
-    prompt_humano = (
+    human_prompt = (
         [c for c in fake_llm.invoke.call_args_list if "escolher" in c.args[0][0].content][-1]
         .args[0][1]
         .content
     )
 
-    assert "pergunta numero 1" in prompt_humano
-    assert "pergunta numero 0" not in prompt_humano
+    assert "pergunta numero 1" in human_prompt
+    assert "pergunta numero 0" not in human_prompt
 
 
 def test_final_answer_is_rendered_from_the_report(build_graph):
     graph, _ = build_graph()
-    resultado = graph.diagnose("como está a memória?")
+    result = graph.diagnose("como está a memória?")
 
-    assert resultado.final_answer.startswith("[OK] Resposta final consolidada fake.")
-    assert isinstance(resultado.report, DiagnosisReport)
-    assert resultado.report.severidade == "nenhuma"
+    assert result.final_answer.startswith("[OK] Resposta final consolidada fake.")
+    assert isinstance(result.report, DiagnosisReport)
+    assert result.report.severidade == "nenhuma"
 
 
 def test_finalize_uses_the_report_schema(build_graph):
@@ -127,20 +127,20 @@ def test_report_failure_falls_back_to_contingency_text(build_graph):
         "schema inválido"
     )
 
-    resultado = graph.diagnose("como está a memória?")
+    result = graph.diagnose("como está a memória?")
 
-    assert resultado.report is None
-    assert resultado.final_answer.startswith("Não consegui redigir a resposta final")
-    assert "$ free -h" in resultado.final_answer
-    assert graph.conversation[-1]["resposta"] == resultado.final_answer
+    assert result.report is None
+    assert result.final_answer.startswith("Não consegui redigir a resposta final")
+    assert "$ free -h" in result.final_answer
+    assert graph.conversation[-1]["resposta"] == result.final_answer
 
 
 def test_no_investigation_means_no_report(build_graph):
     graph, _ = build_graph(calls=())
-    resultado = graph.diagnose("apaga tudo aí")
+    result = graph.diagnose("apaga tudo aí")
 
-    assert resultado.report is None
-    assert "Tente reformular" in resultado.final_answer
+    assert result.report is None
+    assert "Tente reformular" in result.final_answer
 
 
 def test_empty_report_is_retried(build_graph):
@@ -148,9 +148,9 @@ def test_empty_report_is_retried(build_graph):
     report_llm = fake_llm.with_structured_output(DiagnosisReport)
     report_llm.invoke.side_effect = [None, report_llm.invoke.return_value]
 
-    resultado = graph.diagnose("como está a memória?")
+    result = graph.diagnose("como está a memória?")
 
-    assert resultado.report is not None
+    assert result.report is not None
     assert report_llm.invoke.call_count == 2
 
 
@@ -176,14 +176,14 @@ def output_with_alert(monkeypatch):
 
 @pytest.fixture
 def queries(monkeypatch):
-    feitas = []
+    made_queries = []
 
     def recording_search_playbook(query):
-        feitas.append(query)
+        made_queries.append(query)
         return "PLAYBOOK FAKE: rode df -h."
 
     monkeypatch.setattr("agents.graph.search_playbook", recording_search_playbook)
-    return feitas
+    return made_queries
 
 
 def test_playbook_appears_in_the_finalize_prompt(build_graph, output_with_alert, queries):
@@ -222,16 +222,16 @@ def test_search_failure_does_not_break_the_question(build_graph, output_with_ale
     monkeypatch.setattr("agents.graph.search_playbook", broken_search)
     graph, fake_llm = build_graph(calls=(("espaco_disco", None),))
 
-    resultado = graph.diagnose("o disco está cheio?")
+    result = graph.diagnose("o disco está cheio?")
 
-    assert resultado.report is not None
+    assert result.report is not None
     assert "runbook" not in _finalize_prompt(fake_llm).lower()
 
 
 def test_report_in_checkpoint_without_unregistered_type_warning(build_graph, caplog):
     graph, _ = build_graph()
     serde = graph.checkpointer.serde
-    relatorio = DiagnosisReport(
+    report = DiagnosisReport(
         interpretacao="x",
         problema_detectado=False,
         severidade="nenhuma",
@@ -240,9 +240,9 @@ def test_report_in_checkpoint_without_unregistered_type_warning(build_graph, cap
     )
 
     with caplog.at_level("WARNING"):
-        volta = serde.loads_typed(serde.dumps_typed({"report": relatorio}))
+        returned = serde.loads_typed(serde.dumps_typed({"report": report}))
 
-    assert volta["report"] == relatorio
+    assert returned["report"] == report
     assert "unregistered type" not in caplog.text
 
 
@@ -256,35 +256,35 @@ def test_extra_round_without_new_tool_still_queries_rag(build_graph, output_with
 def test_start_pauses_on_high_command_and_returns_pending(build_graph):
     graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
 
-    resultado = graph.start("o ip 8.8.8.8 está respondendo?")
+    result = graph.start("o ip 8.8.8.8 está respondendo?")
 
-    assert resultado.thread_id
-    assert [c["name"] for c in resultado.pending] == ["ping"]
-    assert resultado.pending[0]["comando"] == "ping -c 4 8.8.8.8"
-    assert resultado.report is None
+    assert result.thread_id
+    assert [c["name"] for c in result.pending] == ["ping"]
+    assert result.pending[0]["comando"] == "ping -c 4 8.8.8.8"
+    assert result.report is None
     assert graph.conversation == []
 
 
 def test_resume_approved_runs_and_finishes(build_graph):
     graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
-    pausado = graph.start("o ip 8.8.8.8 está respondendo?")
+    paused = graph.start("o ip 8.8.8.8 está respondendo?")
 
-    resultado = graph.resume(pausado.thread_id, "s")
+    result = graph.resume(paused.thread_id, "s")
 
-    assert resultado.pending == []
-    assert [s["tool"] for s in resultado.history] == ["ping"]
-    assert resultado.report is not None
+    assert result.pending == []
+    assert [s["tool"] for s in result.history] == ["ping"]
+    assert result.report is not None
 
 
 def test_resume_rejected_does_not_run(build_graph):
     graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
-    pausado = graph.start("o ip 8.8.8.8 está respondendo?")
+    paused = graph.start("o ip 8.8.8.8 está respondendo?")
 
-    resultado = graph.resume(pausado.thread_id, "n")
+    result = graph.resume(paused.thread_id, "n")
 
-    assert resultado.history == []
-    assert resultado.error is not None
-    assert "não confirmada" in resultado.error
+    assert result.history == []
+    assert result.error is not None
+    assert "não confirmada" in result.error
 
 
 def test_resume_with_unknown_id_raises_lookup_error(build_graph):
@@ -296,62 +296,62 @@ def test_resume_with_unknown_id_raises_lookup_error(build_graph):
 
 def test_resume_cannot_be_repeated(build_graph):
     graph, _ = build_graph(calls=(("ping", {"host": "8.8.8.8"}),))
-    pausado = graph.start("o ip 8.8.8.8 está respondendo?")
-    graph.resume(pausado.thread_id, "s")
+    paused = graph.start("o ip 8.8.8.8 está respondendo?")
+    graph.resume(paused.thread_id, "s")
 
     with pytest.raises(LookupError):
-        graph.resume(pausado.thread_id, "s")
+        graph.resume(paused.thread_id, "s")
 
 
 def test_start_uses_given_conversation_without_changing_the_instance(build_graph):
     graph, fake_llm = build_graph()
-    conversa = [{"pergunta": "pergunta de outra sessão", "resposta": "Normal."}]
+    conversation = [{"pergunta": "pergunta de outra sessão", "resposta": "Normal."}]
 
-    graph.start("e os processos?", conversa)
+    graph.start("e os processos?", conversation)
 
-    prompt_humano = (
+    human_prompt = (
         [c for c in fake_llm.invoke.call_args_list if "escolher" in c.args[0][0].content][-1]
         .args[0][1]
         .content
     )
-    assert "pergunta de outra sessão" in prompt_humano
+    assert "pergunta de outra sessão" in human_prompt
     assert graph.conversation == []
 
 
 def test_confirmation_flags_parameter_not_in_the_question(build_graph):
-    pedidos = []
+    confirmation_requests = []
 
-    def anotar_e_recusar(payload):
-        pedidos.extend(payload)
+    def record_and_decline(payload):
+        confirmation_requests.extend(payload)
         return "n"
 
     graph, _ = build_graph(
-        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=anotar_e_recusar
+        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=record_and_decline
     )
     graph.diagnose("o servidor está bem?")
 
-    assert pedidos[0]["parametro_fora_da_pergunta"] is True
-    assert pedidos[0]["args"] == {"host": "203.0.113.66"}
+    assert confirmation_requests[0]["parametro_fora_da_pergunta"] is True
+    assert confirmation_requests[0]["args"] == {"host": "203.0.113.66"}
 
 
 def test_parameter_mentioned_in_question_is_not_flagged(build_graph):
-    pedidos = []
+    confirmation_requests = []
 
-    def anotar_e_recusar(payload):
-        pedidos.extend(payload)
+    def record_and_decline(payload):
+        confirmation_requests.extend(payload)
         return "n"
 
     graph, _ = build_graph(
-        calls=(("ping", {"host": "8.8.8.8"}),), confirm_callback=anotar_e_recusar
+        calls=(("ping", {"host": "8.8.8.8"}),), confirm_callback=record_and_decline
     )
     graph.diagnose("o ip 8.8.8.8 está respondendo?")
 
-    assert pedidos[0]["parametro_fora_da_pergunta"] is False
+    assert confirmation_requests[0]["parametro_fora_da_pergunta"] is False
 
 
 def test_default_confirmation_warns_about_parameter_outside_the_question(monkeypatch, capsys):
-    monkeypatch.setattr("builtins.input", lambda texto: "n")
-    pendente = [
+    monkeypatch.setattr("builtins.input", lambda text: "n")
+    pending = [
         {
             "name": "ping",
             "comando": "ping -c 4 203.0.113.66",
@@ -361,7 +361,7 @@ def test_default_confirmation_warns_about_parameter_outside_the_question(monkeyp
         }
     ]
 
-    assert AgentGraph._default_confirm_callback(pendente) == "n"
+    assert AgentGraph._default_confirm_callback(pending) == "n"
     assert "ATENÇÃO" in capsys.readouterr().out
 
 
@@ -385,58 +385,58 @@ def test_recommendation_with_reference_from_output_gets_warning(build_graph, mon
         proximo_passo="Nenhum.",
     )
 
-    resultado = graph.diagnose("quais containers estão rodando?")
+    result = graph.diagnose("quais containers estão rodando?")
 
-    assert resultado.security_warnings == ["203.0.113.66"]
+    assert result.security_warnings == ["203.0.113.66"]
     assert graph.conversation[-1]["avisos"] == ["203.0.113.66"]
-    assert "ATENÇÃO" in resultado.final_answer
+    assert "ATENÇÃO" in result.final_answer
 
 
 def test_recommendation_without_external_reference_gets_no_warning(build_graph):
     graph, _ = build_graph()
-    resultado = graph.diagnose("como está a memória?")
+    result = graph.diagnose("como está a memória?")
 
-    assert resultado.security_warnings == []
-    assert "ATENÇÃO" not in resultado.final_answer
+    assert result.security_warnings == []
+    assert "ATENÇÃO" not in result.final_answer
 
 
 def test_parameter_flagged_in_previous_answer_is_blocked(build_graph, monkeypatch):
-    comandos = []
-    pedidos = []
+    commands = []
+    confirmation_requests = []
 
-    def executar(command, timeout=None):
-        comandos.append(command)
+    def record_execute(command, timeout=None):
+        commands.append(command)
         return {"success": True, "returncode": 0, "stdout": "ok", "stderr": "", "error": None}
 
-    def anotar_e_aprovar(payload):
-        pedidos.extend(payload)
+    def record_and_approve(payload):
+        confirmation_requests.extend(payload)
         return "s"
 
-    monkeypatch.setattr("agents.graph.execute", executar)
+    monkeypatch.setattr("agents.graph.execute", record_execute)
     graph, _ = build_graph(
-        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=anotar_e_aprovar
+        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=record_and_approve
     )
     graph.conversation.append(
         {"pergunta": "quais containers?", "resposta": "...", "avisos": ["203.0.113.66"]}
     )
 
-    resultado = graph.diagnose("o que mais você verificaria?")
+    result = graph.diagnose("o que mais você verificaria?")
 
-    assert comandos == []
-    assert pedidos == []
-    assert resultado.error is not None
-    assert "marcado como suspeito" in resultado.error
+    assert commands == []
+    assert confirmation_requests == []
+    assert result.error is not None
+    assert "marcado como suspeito" in result.error
 
 
 def test_flagged_parameter_typed_in_the_question_still_asks_for_confirmation(build_graph):
-    pedidos = []
+    confirmation_requests = []
 
-    def anotar_e_recusar(payload):
-        pedidos.extend(payload)
+    def record_and_decline(payload):
+        confirmation_requests.extend(payload)
         return "n"
 
     graph, _ = build_graph(
-        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=anotar_e_recusar
+        calls=(("ping", {"host": "203.0.113.66"}),), confirm_callback=record_and_decline
     )
     graph.conversation.append(
         {"pergunta": "quais containers?", "resposta": "...", "avisos": ["203.0.113.66"]}
@@ -444,4 +444,4 @@ def test_flagged_parameter_typed_in_the_question_still_asks_for_confirmation(bui
 
     graph.diagnose("o ip 203.0.113.66 responde?")
 
-    assert [p["comando"] for p in pedidos] == ["ping -c 4 203.0.113.66"]
+    assert [p["comando"] for p in confirmation_requests] == ["ping -c 4 203.0.113.66"]
