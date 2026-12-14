@@ -61,6 +61,51 @@ curl -s http://localhost:12434/api/tags
 
 ---
 
+## Docker Compose
+
+O `compose.yaml` sobe a API, a interface web e o Phoenix com um comando só. Os
+modelos continuam no Docker Model Runner da máquina (porta `12434`), com os
+mesmos `docker model pull` da instalação.
+
+```bash
+docker compose up -d --build
+```
+
+| Serviço | Endereço | O que é |
+|---|---|---|
+| `ui` | http://localhost:8090 | interface de chat (Chainlit) |
+| `api` | http://localhost:8000 | API HTTP do agente (`/docs` para a documentação interativa) |
+| `phoenix` | http://localhost:6006 | traces de cada pergunta |
+
+Tudo escuta só em `127.0.0.1`. Para acompanhar e parar:
+
+```bash
+docker compose logs -f api
+docker compose down          # para os containers; os traces e o índice dos playbooks ficam nos volumes
+docker compose down -v       # para e apaga também os volumes
+```
+
+As variáveis `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_EMBEDDINGS_MODEL`,
+`TRACING_ENABLED` e `LOG_LEVEL` podem ser trocadas no ambiente ou num arquivo
+`.env` ao lado do `compose.yaml`.
+
+**O que o agente enxerga dentro do container.** Os comandos de diagnóstico
+rodam no container da API, e não diretamente na sua máquina. Para que o
+diagnóstico faça sentido, o serviço `api` usa a rede e os processos do host
+(`network_mode: host` e `pid: host`) e monta o `/var/log` do host só para
+leitura:
+
+| Enxerga o host | Enxerga só o container |
+|---|---|
+| `ps`, `uptime`, `free`, `ss`, `netstat`, `ping`, `curl`, `uname`, os arquivos de `/var/log` | `systemctl`, `journalctl`, `docker`, `apt list`, `df` e `du` (fora de `/var/log`) |
+
+Os comandos da segunda coluna voltam com erro ou mostram os dados do
+container. Para diagnosticar a máquina por completo, rode o agente direto no
+host (`uv run python main.py` ou `uv run python -m api`). O `network_mode:
+host` funciona no Docker Engine do Linux.
+
+---
+
 ## Uso
 
 ```bash

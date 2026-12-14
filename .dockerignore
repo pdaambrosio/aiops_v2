@@ -1,0 +1,15 @@
+.git
+.github
+.docs
+.venv
+.chroma
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.coverage
+__pycache__
+evals
+tests
+ui
+*.md
+!playbooks/*.md

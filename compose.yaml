@@ -1,0 +1,48 @@
+name: aiops-v2
+
+services:
+  phoenix:
+    image: arizephoenix/phoenix:22.2.0
+    ports:
+      - "127.0.0.1:6006:6006"
+    environment:
+      PHOENIX_ENABLE_AUTH: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+    volumes:
+      - phoenix-data:/root/.phoenix
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: aiops-v2-api:latest
+    network_mode: host
+    pid: host
+    environment:
+      API_HOST: 127.0.0.1
+      API_PORT: "8000"
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://127.0.0.1:12434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-docker.io/ai/qwen2.5:latest}
+      OLLAMA_EMBEDDINGS_MODEL: ${OLLAMA_EMBEDDINGS_MODEL:-docker.io/ai/embeddinggemma:latest}
+      TRACING_ENABLED: ${TRACING_ENABLED:-true}
+      PHOENIX_COLLECTOR_ENDPOINT: http://127.0.0.1:6006
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - chroma-data:/app/.chroma
+      - /var/log:/var/log:ro
+    depends_on:
+      - phoenix
+    restart: unless-stopped
+
+  ui:
+    build: ./ui
+    image: aiops-v2-ui:latest
+    network_mode: host
+    environment:
+      AIOPS_API_URL: http://127.0.0.1:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  phoenix-data:
+  chroma-data:
