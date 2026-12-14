@@ -1,8 +1,6 @@
-FROM ghcr.io/astral-sh/uv:0.12.13 AS uv
-
 FROM python:3.13-slim
 
-COPY --from=uv /uv /usr/local/bin/uv
+RUN pip install --no-cache-dir uv==0.12.13
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

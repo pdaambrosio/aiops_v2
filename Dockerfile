@@ -1,5 +1,3 @@
-FROM ghcr.io/astral-sh/uv:0.12.13 AS uv
-
 FROM python:3.13-slim
 
 RUN apt-get update \
@@ -7,7 +5,7 @@ RUN apt-get update \
         curl iproute2 iputils-ping net-tools procps \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=uv /uv /usr/local/bin/uv
+RUN pip install --no-cache-dir uv==0.12.13
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \

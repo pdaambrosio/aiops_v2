@@ -77,7 +77,13 @@ docker compose up -d --build
 | `api` | http://localhost:8000 | API HTTP do agente (`/docs` para a documentação interativa) |
 | `phoenix` | http://localhost:6006 | traces de cada pergunta |
 
-Tudo escuta só em `127.0.0.1`. Para acompanhar e parar:
+Tudo escuta só em `127.0.0.1`. As três imagens são construídas aqui, sobre a
+imagem oficial `python:3.13-slim`; nenhuma imagem de terceiros sem selo de
+oficial ou de publicador verificado no Docker Hub é usada. O Phoenix é
+instalado pelo PyPI (`arize-phoenix` 22.2.0, travado no `phoenix/uv.lock`), e o
+`uv`, pelo `pip`.
+
+Para acompanhar e parar:
 
 ```bash
 docker compose logs -f api
@@ -261,12 +267,11 @@ como um trace: os nós do grafo, as chamadas ao modelo, os comandos executados e
 a busca de playbook, com entradas, saídas e tempos. O tracing é opcional e vem
 desligado.
 
-Suba o Phoenix localmente (um container só, com os dados em SQLite):
+Suba o Phoenix localmente (um container só, com os dados em SQLite), pelo
+serviço `phoenix` do `compose.yaml`:
 
 ```bash
-docker run -d --name phoenix -p 6006:6006 \
-  -e PHOENIX_ENABLE_AUTH=false -e PHOENIX_TELEMETRY_ENABLED=false \
-  arizephoenix/phoenix:22.2.0
+docker compose up -d phoenix
 ```
 
 E rode o agente com o tracing ligado:

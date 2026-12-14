@@ -2,14 +2,15 @@ name: aiops-v2
 
 services:
   phoenix:
-    image: arizephoenix/phoenix:22.2.0
+    build: ./phoenix
+    image: aiops-v2-phoenix:latest
     ports:
       - "127.0.0.1:6006:6006"
     environment:
       PHOENIX_ENABLE_AUTH: "false"
       PHOENIX_TELEMETRY_ENABLED: "false"
     volumes:
-      - phoenix-data:/root/.phoenix
+      - phoenix-data:/data
     restart: unless-stopped
 
   api:
