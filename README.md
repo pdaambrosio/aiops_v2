@@ -141,6 +141,37 @@ reinicia. A API não tem autenticação e escuta só em `127.0.0.1` por padrão.
 
 ---
 
+## Interface web (Chainlit)
+
+Uma interface de chat no navegador, feita com [Chainlit](https://chainlit.io),
+que conversa com a API HTTP acima. Ela fica num projeto à parte, em `ui/`, com
+o próprio ambiente: o Chainlit depende do SDK `mcp` 1.x, e o servidor MCP do
+agente usa o 2.x, então os dois não cabem no mesmo ambiente.
+
+Com a API no ar (`uv run python -m api`), em outro terminal:
+
+```bash
+cd ui
+uv sync
+uv run chainlit run app.py --port 8080
+```
+
+A interface abre em `http://localhost:8080`. O `--port` é necessário porque o
+Chainlit usa a 8000 por padrão, a mesma da API.
+
+Cada aba do navegador é uma sessão, com memória de conversa própria. Os
+comandos que exigem confirmação aparecem com os botões **Aprovar** e
+**Recusar** (e o aviso de ATENÇÃO quando o parâmetro não veio da pergunta); os
+comandos executados aparecem como passos antes da resposta.
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `AIOPS_API_URL` | `http://127.0.0.1:8000` | endereço da API do agente |
+| `AIOPS_API_TIMEOUT` | `300` | tempo máximo de uma resposta da API (segundos) |
+| `AIOPS_CONFIRMATION_TIMEOUT` | `300` | tempo para aprovar ou recusar; sem resposta, o comando é recusado |
+
+---
+
 ## Servidor MCP
 
 Os comandos da whitelist também ficam disponíveis como tools de um servidor
