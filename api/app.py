@@ -73,6 +73,7 @@ def _to_response(
         relatorio=result.report,
         resposta=result.final_answer,
         erro=result.error,
+        avisos_de_seguranca=result.security_warnings,
     )
 
 

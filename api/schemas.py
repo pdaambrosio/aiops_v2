@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,8 @@ class ComandoPendente(BaseModel):
     name: str
     comando: str
     seguranca: str
+    args: dict[str, Any] = {}
+    parametro_fora_da_pergunta: bool = False
 
 
 class Passo(BaseModel):
@@ -37,6 +39,7 @@ class DiagnoseResponse(BaseModel):
     relatorio: DiagnosisReport | None = None
     resposta: str | None = None
     erro: str | None = None
+    avisos_de_seguranca: list[str] = []
 
 
 class HealthResponse(BaseModel):
