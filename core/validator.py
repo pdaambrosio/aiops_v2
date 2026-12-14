@@ -53,7 +53,7 @@ def validate_parameters(parameter: object) -> str:
     parameter = str(parameter).strip()
 
     validade_dangerous_characters = [
-        caracter for caracter in DANGEROUS_CHARACTERS if caracter in parameter
+        character for character in DANGEROUS_CHARACTERS if character in parameter
     ]
     if validade_dangerous_characters:
         raise ValidationError(

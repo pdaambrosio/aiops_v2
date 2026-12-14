@@ -6,12 +6,12 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 
 from agents.graph import MAX_CONVERSATION_TURNS, AgentGraph, DiagnosticResult
 from api.schemas import (
-    ComandoPendente,
-    ConfirmacaoRequest,
+    ConfirmationRequest,
     DiagnoseRequest,
     DiagnoseResponse,
     HealthResponse,
-    Passo,
+    PendingCommand,
+    Step,
 )
 from api.sessions import SessionStore
 from config import API_MAX_SESSIONS, APP_VERSION, OLLAMA_MODEL, validate_config
@@ -49,8 +49,8 @@ SessionsDep = Annotated[SessionStore, Depends(get_sessions)]
 def _to_response(
     result: DiagnosticResult, session_id: str, sessions: SessionStore
 ) -> DiagnoseResponse:
-    passos = [
-        Passo(tool=s["tool"], comando=s["comando"], alertas=s.get("alertas") or [])
+    steps = [
+        Step(tool=s["tool"], comando=s["comando"], alertas=s.get("alertas") or [])
         for s in result.history
     ]
 
@@ -60,8 +60,8 @@ def _to_response(
             status="aguardando_confirmacao",
             sessao_id=session_id,
             diagnostico_id=result.thread_id,
-            pendentes=[ComandoPendente.model_validate(p) for p in result.pending],
-            passos=passos,
+            pendentes=[PendingCommand.model_validate(p) for p in result.pending],
+            passos=steps,
         )
 
     sessions.add_turn(session_id, result.conversation_turn())
@@ -69,7 +69,7 @@ def _to_response(
         status="concluido",
         sessao_id=session_id,
         diagnostico_id=result.thread_id,
-        passos=passos,
+        passos=steps,
         relatorio=result.report,
         resposta=result.final_answer,
         erro=result.error,
@@ -91,17 +91,17 @@ def _register_routes(app: FastAPI) -> None:
         result = agent.start(body.pergunta, sessions.conversation(session_id), session_id)
         return _to_response(result, session_id, sessions)
 
-    @app.post("/diagnose/{diagnostico_id}/confirmacao", response_model=DiagnoseResponse)
+    @app.post("/diagnose/{diagnosis_id}/confirmacao", response_model=DiagnoseResponse)
     def confirm(
-        diagnostico_id: str, body: ConfirmacaoRequest, agent: AgentDep, sessions: SessionsDep
+        diagnosis_id: str, body: ConfirmationRequest, agent: AgentDep, sessions: SessionsDep
     ) -> DiagnoseResponse:
-        session_id = sessions.take_pending(diagnostico_id)
+        session_id = sessions.take_pending(diagnosis_id)
         if session_id is None:
             raise HTTPException(
                 status_code=404, detail="Diagnóstico não encontrado ou já confirmado."
             )
         try:
-            result = agent.resume(diagnostico_id, "s" if body.aprovar else "n", session_id)
+            result = agent.resume(diagnosis_id, "s" if body.aprovar else "n", session_id)
         except LookupError as e:
             raise HTTPException(status_code=404, detail=str(e)) from e
         return _to_response(result, session_id, sessions)

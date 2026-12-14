@@ -12,11 +12,11 @@ class DiagnoseRequest(BaseModel):
     sessao_id: str | None = Field(default=None, max_length=64)
 
 
-class ConfirmacaoRequest(BaseModel):
+class ConfirmationRequest(BaseModel):
     aprovar: bool
 
 
-class ComandoPendente(BaseModel):
+class PendingCommand(BaseModel):
     name: str
     comando: str
     seguranca: str
@@ -24,7 +24,7 @@ class ComandoPendente(BaseModel):
     parametro_fora_da_pergunta: bool = False
 
 
-class Passo(BaseModel):
+class Step(BaseModel):
     tool: str
     comando: str
     alertas: list[str] = []
@@ -34,8 +34,8 @@ class DiagnoseResponse(BaseModel):
     status: Literal["concluido", "aguardando_confirmacao"]
     sessao_id: str
     diagnostico_id: str | None = None
-    pendentes: list[ComandoPendente] = []
-    passos: list[Passo] = []
+    pendentes: list[PendingCommand] = []
+    passos: list[Step] = []
     relatorio: DiagnosisReport | None = None
     resposta: str | None = None
     erro: str | None = None
